@@ -1,0 +1,38 @@
+{
+  "name": "badminton-club",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Badminton club web app",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "seed": "tsx --env-file=.env.development scripts/seed.ts",
+    "lint:types": "tsc --noEmit",
+    "test": "npm run test:unit && npm run test:behavior",
+    "test:unit": "vitest run",
+    "test:behavior": "bddgen && playwright test",
+    "test:behavior:ui": "bddgen && playwright test --ui",
+    "postinstall": "playwright install chromium"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "playwright-bdd": "9.2.1",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

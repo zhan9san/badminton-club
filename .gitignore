@@ -1,0 +1,12 @@
+node_modules/
+.next/
+next-env.d.ts
+.DS_Store
+/data/
+/test-results/
+/playwright-report/
+/blob-report/
+/.features-gen/
+*.tsbuildinfo
+.env.local
+/.next-test/
