@@ -1,0 +1,1063 @@
+# Badminton Club Web App — Product Requirements Document
+
+## 1. Product Summary
+
+A mobile-first web application for badminton clubs. Many independent clubs
+share one site. Club administrators approve members, add players, create
+sessions, generate the full doubles schedule before play starts, and enter only
+the final score after each match. Members see every session of their club,
+their own upcoming matches, their personal history, and session standings.
+
+This web app replaces the WeChat Mini Program described in
+`badminton_rotation_mini_program_prd.md`. Match formats, schedule rules, score
+rules and standings rules are unchanged. Identity, access and multi-club
+support are new.
+
+The product is text-only and is designed to run on one existing server and
+free service tiers. The first version runs locally only; deployment is
+planned for later (see Section 18). It does not include photos, chat,
+payments, live point-by-point scoring, or emails other than login codes.
+
+## 2. Goals
+
+- Remove manual work when organizing a small badminton session.
+- Generate a complete, fair doubles schedule before the session starts.
+- Let club administrators record and correct final scores.
+- Let members see their club's sessions, their own matches and history, and
+  session standings.
+- Let several clubs use the same site, each seeing only its own data.
+- Work well on a phone at the court, in English and Chinese.
+- Cost nothing to run.
+
+## 3. Non-Goals
+
+The first version must **not** include:
+
+- A public club directory or club search
+- Payments, fees, bookings, venue reservations or cost splitting
+- Photos, avatars, file uploads, chat or comments
+- Point-by-point scoring, live scoreboards or real-time updates
+- All-time or cross-club rankings, charts, advanced statistics or exports
+  (per-session standings are in scope; see Section 13.1)
+- Singles, mixed doubles, multiple courts, knockouts, leagues or tournaments
+- Player counts other than 5 or 6
+- Re-generating remaining matches after a session has started
+- Emails other than login codes and email-change codes
+- Login with Google, WeChat or any other third-party account
+- Native iOS or Android apps
+- Deleting accounts or clubs from within the app
+- Migrating data from the WeChat Mini Program
+
+## 4. Roles
+
+Member and administrator are roles within one club. A person can be an
+administrator in one club and a plain member in another.
+
+### 4.1 Visitor
+
+Someone who is not logged in. A visitor can only log in. The first login with
+a new email creates an account (see Section 5).
+
+### 4.2 Account Holder
+
+Anyone who is logged in. An account holder can:
+
+- Create a club and become its administrator
+- Request to join a club through its join link
+- Manage their own account: email, password and language
+
+An account holder sees nothing of a club except its name until they become a
+member.
+
+### 4.3 Member
+
+An account holder who belongs to a club. Within that club, a member can:
+
+- View all sessions, matches, scores and standings
+- View their own upcoming matches and their own history
+- Rename their own player
+- Leave the club
+
+A member cannot create, score or delete sessions, manage players, handle join
+requests or change club settings.
+
+### 4.4 Club Administrator
+
+A member with administrator rights in that club. An administrator can do
+everything a member can, plus:
+
+- Approve or decline join requests
+- Add players, with or without an email address
+- Rename, deactivate and reactivate players
+- Merge duplicate players
+- Remove a member's access to the club
+- Give and remove administrator rights
+- Create sessions, generate and confirm schedules
+- Record and correct final scores
+- End a session early or delete a session that has no finished matches
+- Rename the club, change its time zone and reset its join link
+
+### 4.5 Platform Owner
+
+The platform owner is set once during deployment by email address, outside the
+app. This is not a club role. The platform owner can:
+
+- Create a club and name its first administrator
+- See the list of all clubs with their administrators and member counts
+
+The platform owner cannot see a club's sessions, players or scores unless they
+are also a member of that club.
+
+## 5. Accounts and Login
+
+There is no separate sign-up form. A person logs in with their email address,
+using either a code sent by email or a password.
+
+### 5.1 Identity
+
+- An account is identified by its email address, ignoring letter case and
+  surrounding spaces.
+- The first successful code login with a new email creates the account.
+- One account can belong to several clubs and has one player in each.
+
+### 5.2 Login with an Emailed Code
+
+1. The user enters their email and taps `Send code`.
+2. A human check runs before the code is sent. It is usually invisible.
+3. A 6-digit code is emailed in the user's language.
+4. The user enters the code and is logged in.
+
+Code rules:
+
+- A code is valid for 10 minutes and can be used once.
+- Requesting a new code makes the previous code invalid.
+- After 5 wrong entries the code stops working, and the user must request a
+  new one.
+- A new code can be requested 60 seconds after the previous one.
+- At most 10 codes are sent to one email address per day. Requests from one
+  device or network are also limited.
+- If the site has reached its daily email limit, the app shows:
+  `We can't send codes right now. Log in with your password or try again
+  later.`
+
+### 5.3 Login with a Password
+
+- A password is optional. A user sets one in `Account` after logging in.
+- A password has at least 8 characters.
+- A wrong email or password shows `Email or password is incorrect.` The
+  message never reveals whether an email has an account.
+- After 5 wrong passwords for one email within 15 minutes, password login for
+  that email is blocked for 15 minutes. Code login still works.
+- There is no separate password reset. A user who forgot their password logs
+  in with a code and sets a new password in `Account`.
+
+### 5.4 Staying Logged In
+
+- A login lasts 30 days on that browser and is extended each time the app is
+  used, so weekly players rarely need to log in again.
+- `Sign out` ends the login on the current browser.
+- Changing the password or email signs the account out on every other
+  browser.
+
+### 5.5 Changing Email
+
+1. In `Account`, the user enters a new email address.
+2. A code is sent to the new address.
+3. After the user enters the code, the account's email changes.
+
+- The new email must not belong to another account.
+- Club administrators cannot change an account's email, because the account
+  may belong to other clubs.
+
+## 6. Clubs and Membership
+
+### 6.1 Creating a Club
+
+An account holder taps `Create a club` and enters:
+
+- The club name
+- The name the club knows them by
+- The club's time zone, defaulting to the device's time zone
+
+The app creates the club, creates the creator's player in it, and makes the
+creator its administrator.
+
+- Each account can create at most 5 clubs. The platform owner has no limit.
+- Club names do not need to be unique across the site.
+
+The platform owner can also create a club from `Platform` by entering the club
+name, time zone, and the first administrator's name and email. This adds an
+administrator player with that email (see Section 6.5). The person becomes the
+club's administrator the next time they log in with that email.
+
+### 6.2 Join Link
+
+- Each club has one join link, for example `https://bm.xiti.fyi/j/K7P2QX`.
+- Administrators copy the link from `Club Settings` and share it, for example
+  in the group chat.
+- An administrator can reset the link. The old link stops working
+  immediately. Requests already sent are not affected.
+- There is no public directory. The join link is the only way to request to
+  join a club.
+
+### 6.3 Requesting to Join
+
+1. The person opens the join link and logs in if needed.
+2. The page shows the club name and asks:
+   `What name does the club know you by?` The name they used most recently in
+   another club is offered as a suggestion.
+3. If the name belongs to an active player who already has an account, the app
+   asks for another name.
+4. If the name belongs to an active player without an account, the request is
+   allowed. The administrator will see the match and can link the person to
+   that player (see Section 6.4).
+5. The person taps `Request to join`. The request is now pending, and the app
+   shows `Waiting for an admin of Wednesday Badminton to approve.`
+6. The person can cancel a pending request.
+
+- An account can have at most one pending request per club.
+- If the request is declined, the person sees
+  `Your request to join Wednesday Badminton was declined.` and may request
+  again.
+- If an administrator has already added a player with the person's email, the
+  person becomes a member as soon as they log in. No request is needed.
+
+### 6.4 Handling Join Requests
+
+Administrators see the number of pending requests on Home and the requests
+themselves in `Members`. Each request shows the requested name, the email
+address and when it was sent. The administrator chooses one of:
+
+- `Approve as new player`: creates a player with the requested name. The
+  duplicate-name rule applies; if the name is taken, the administrator edits it
+  first.
+- `Approve as <player>`: links the account to an existing player who has no
+  account. The player keeps its name and all of its matches. When the
+  requested name matches such a player, this option is shown first.
+- `Decline`.
+
+No email is sent. The person sees the result the next time they open the app.
+
+### 6.5 Adding Players Directly
+
+An administrator adds a player by name, with an optional email address.
+
+- Without an email, the player has no account. This covers guests and friends
+  who do not use the app. These players are scheduled and scored like any
+  other player.
+- With an email, the player is shown as `Invited`. When an account with that
+  email logs in, it is linked to that player and becomes a member without a
+  request.
+- An email can be invited to only one player per club.
+- An administrator can add, change or clear the email of a player who has no
+  account yet. Once an account is linked, the email belongs to the account and
+  the administrator can no longer change it.
+
+### 6.6 Leaving and Removing
+
+- A member can leave a club from `Club Settings` or `Account`.
+- An administrator can remove a member's access from `Members`.
+- In both cases the account is unlinked from its player. The player keeps its
+  name and history and becomes a player without an account. The account can no
+  longer see the club, but may request to join again and be linked back.
+- The last administrator of a club cannot leave, cannot be removed, and cannot
+  lose administrator rights.
+
+### 6.7 Merging Duplicate Players
+
+One person can end up with two players in a club, for example when an
+administrator approves a request as a new player instead of linking it to the
+existing player.
+
+- An administrator can merge one player into another. The target player keeps
+  its name, gains the other player's account if it has one, and contains all
+  matches from both players. The merged player is removed.
+- Merging is allowed only when at most one of the two players has an account
+  and the two players never appear in the same session.
+- Before merging, the app shows both names, their match counts and whether
+  each has an account, and asks for confirmation. Merging cannot be undone.
+
+## 7. Players
+
+- A player belongs to one club. Sessions and matches always reference players,
+  never accounts.
+- An account has at most one player in each club. A player has at most one
+  account.
+- A name has 1 to 20 characters after trimming surrounding spaces, in any
+  language.
+- Names must be unique among a club's active players, ignoring letter case.
+  The same name may be used in different clubs.
+- An administrator can rename any player. A member can rename their own
+  player. The same name rules apply.
+- Past matches keep their player references. They show the player's current
+  name.
+- A deactivated player cannot be selected for new sessions. Their history is
+  kept, and if they have an account, they keep access to the club.
+- An administrator can reactivate a player if the name is still unique among
+  active players.
+- `Members` shows each player's status: `Account`, `Invited` or `No account`,
+  plus `Admin` and `Inactive` where they apply.
+
+## 8. Visibility and Authorization
+
+- A member can see all sessions of their club, including every match, score
+  and standings table.
+- `My Matches` and `My History` show only the user's own player in the current
+  club.
+- Members see player names only. Email addresses are visible only to the
+  club's administrators, and administrators' emails to the platform owner.
+- An account holder who is not a member of a club, including one with a
+  pending or declined request, sees only that club's name.
+- Only administrators may create, edit, delete or score sessions; add, rename,
+  deactivate, merge or remove players; handle join requests; manage
+  administrators; and change club settings. A member may rename only their own
+  player.
+- Data from one club is never shown in another club.
+- The server checks every read and write against the logged-in account and its
+  membership and role in the club. The browser is never trusted to say which
+  account, club, player or role it is.
+
+## 9. Supported Match Formats
+
+Exactly one court and doubles only.
+
+### 9.1 Five Players
+
+- One court
+- Doubles
+- Five matches per full schedule
+- Each player plays four matches
+- Each player has one match off
+- Every pair of players is teammates exactly once
+
+### 9.2 Six Players
+
+- One court
+- Doubles
+- Nine matches per full schedule
+- Each player plays six matches
+- Each player does not play three matches
+- Every player partners with every other player at least once
+- Three teammate pairings repeat because nine matches contain eighteen
+  teammate slots while six players have only fifteen unique pairs
+
+The app must not display or store a `resting players` field. The scheduler may
+work out non-playing players internally, but the schedule shown to users only
+contains the two pairs of each match.
+
+## 10. Session Flows
+
+### 10.1 Create a Session
+
+1. An administrator taps `New Session`.
+2. The administrator enters a session name and date. The date defaults to
+   today in the club's time zone.
+3. The administrator selects exactly 5 or 6 active players of the club. If a
+   player is missing, the administrator may add a new player from this screen
+   without leaving it. The duplicate-name rule applies, and the new player stays
+   in the club for future sessions.
+4. The app selects the matching format automatically.
+5. The administrator taps `Generate Full Schedule`.
+6. The app generates every match of the session before play starts.
+7. The administrator reviews the complete schedule.
+8. Before confirming, the administrator may regenerate the whole schedule or go
+   back to change players. Nothing is saved until confirmation; leaving the
+   screen discards the draft.
+9. The administrator taps `Confirm and Start`. The session and all of its
+   matches are saved, the session becomes `active`, and match 1 becomes
+   `current`.
+10. The schedule is now fixed. Remaining matches are never regenerated.
+
+### 10.2 Record a Final Score
+
+1. An administrator opens the current match. Matches are scored strictly in
+   schedule order; skipping or reordering matches is not supported.
+2. The administrator enters the final score for each pair. Each score field is
+   labeled with the pair's player names.
+3. The app checks that both values are non-negative whole numbers and are not
+   equal.
+4. The administrator taps `Save Result and Open Next Match`.
+5. The result is saved, the match becomes `finished`, and the next pending
+   match becomes `current`.
+6. If no pending match remains, the session becomes `completed`.
+7. Steps 5 and 6 succeed or fail together; if any part fails, nothing changes.
+
+### 10.3 Correct a Score
+
+1. An administrator opens a finished match.
+2. The administrator taps `Edit Result`.
+3. The administrator enters the corrected final scores.
+4. The app shows a confirmation with the saved scores and the new scores.
+5. After confirmation, the score and the winner are updated.
+
+### 10.4 End a Session Early
+
+1. An administrator opens an active session and taps `End Session`.
+2. The app asks for confirmation and shows how many matches are unplayed.
+3. After confirmation, unplayed matches are removed and the session becomes
+   `completed`.
+4. Finished matches still count toward standings and personal history.
+5. An active session with no finished matches can instead be deleted after
+   confirmation.
+
+### 10.5 Edit a Session's Name and Date
+
+An administrator can change a session's name and date at any time from
+`Session Detail`. The schedule, players and scores do not change. History
+shows the new name and date.
+
+### 10.6 View My Matches
+
+1. A member opens `My Matches`.
+2. The app finds the user's player in the current club.
+3. The app lists only upcoming and current matches with that player. Finished
+   matches appear in `My History`.
+4. Each match shows date, session name, match number, teammate and opposing
+   pair.
+
+### 10.7 View My History
+
+1. A member opens `My History`.
+2. The app loads only finished matches of the user's player in the current
+   club, newest first.
+3. The header shows total matches, wins, losses and win rate across all of
+   the player's finished matches in that club, not only the loaded ones.
+4. Win rate is rounded to one decimal place and shows `—` when the player has
+   no finished matches.
+5. The app shows the latest 20 matches by default.
+6. `Load More` loads the next 20. History is never loaded all at once.
+
+## 11. Screens
+
+Every screen is designed for a phone first, from 360 pixels wide, and also
+works in a desktop browser. Score fields open the number keyboard.
+
+The top bar shows the current club, which the user taps to switch clubs, and a
+menu with `Language`, `Account` and `Sign out`. The app remembers the last
+club used.
+
+### 11.1 Login
+
+```text
+Badminton Club
+Email  [                    ]
+[ Send code ]
+Use password instead
+English | 中文
+```
+
+Code entry:
+
+```text
+We sent a 6-digit code to amy@example.com
+[ _ _ _ _ _ _ ]
+Resend code (0:42)
+```
+
+### 11.2 No Club Yet
+
+Shown when the account belongs to no club.
+
+```text
+You're not in a club yet.
+Ask a club admin for the club's join link.
+[ Create a club ]
+
+Waiting for approval:
+Wednesday Badminton      [ Cancel request ]
+```
+
+### 11.3 Join
+
+```text
+Join "Wednesday Badminton"
+What name does the club know you by?
+[ Kevin ]
+[ Request to join ]
+```
+
+Name used by a member who has an account:
+
+```text
+"Kevin" is already a member of this club.
+Enter another name, e.g. "Kevin W".
+```
+
+### 11.4 Club Home
+
+- `My Matches`
+- `My History`
+- `Sessions`
+- `Members` (administrator only)
+- `Club Settings`
+
+While a session is active, Home also shows a card at the top:
+
+- Administrators: `Now playing: Wednesday Badminton · Match 4/9`, which opens
+  score entry.
+- Players in the session: their next match, for example
+  `You're up next · Match 5/9` or `You play in 2 matches`.
+- Other members: `Now playing: Wednesday Badminton · Match 4/9`, which opens
+  the session read-only.
+
+Administrators also see `2 join requests` when requests are pending.
+
+### 11.5 My Matches
+
+For each match:
+
+```text
+Wednesday Badminton · 2026-10-08 · Match 3/9
+Jack + Amy
+vs
+Kevin + Tony
+Status: Upcoming / Current
+```
+
+### 11.6 My History
+
+Header:
+
+```text
+Matches: 24
+Wins: 15
+Losses: 9
+Win Rate: 62.5%
+```
+
+Match row:
+
+```text
+2026-10-08 · Wednesday Badminton · Match 4
+Jack + Amy  21 : 18  Kevin + Tony
+Result: Win
+```
+
+### 11.7 Sessions
+
+- Active and completed sessions of the club, newest first, 20 per page
+- Open a session
+- Administrators only: `New Session`, end an active session early (see
+  Section 10.4), and delete an active session with no finished matches after
+  confirmation
+
+### 11.8 New Session
+
+```text
+Session name
+Date
+Selected players: exactly 5 or exactly 6
+[ + Add new player ]
+[ Generate Full Schedule ]
+```
+
+### 11.9 Schedule Review
+
+```text
+Match 1: Jack + Amy vs Kevin + Tony
+Match 2: ...
+...
+[ Regenerate Schedule ]
+[ Back ]
+[ Confirm and Start ]
+```
+
+### 11.10 Session Detail
+
+```text
+Wednesday Badminton
+6 players · 1 court · doubles · 9 matches
+
+Current: Match 4/9
+Jack + Amy vs Kevin + Tony
+
+Jack + Amy:   [  ]
+Kevin + Tony: [  ]
+[ Save Result and Open Next Match ]
+[ End Session ]
+
+All matches:
+1. Finished: 21:18
+2. Finished: 21:16
+3. Finished: 18:21
+4. Current
+5. Upcoming
+...
+
+Standings after Match 3/9
+#  Player  W  L  +/-
+1  Amy     3  0  +14
+2  Jack    2  1   +5
+2  Kevin   2  1   +5
+4  Tony    1  2   -3
+...
+```
+
+Administrators also see `Edit name and date` (see Section 10.5). Members see
+the same screen read-only, without score entry, `Edit name and date`,
+`Edit Result` or `End Session`. They open it from `Sessions`, `My Matches` or
+`My History`.
+
+### 11.11 Members (Administrator)
+
+```text
+Join requests
+Kevin · kevin@example.com · matches "Kevin"
+[ Approve as Kevin ] [ Approve as new player ]
+[ Decline ]
+
+Players
+Jack      Account · Admin
+Amy       Account
+Kevin     No account
+Kevin W   Account          [ Merge into… ]
+Tony      Invited
+Wang      No account · Inactive
+[ + Add player ]
+```
+
+Tapping a player opens its details: rename, email (players without an account
+only), `Make admin` or `Remove admin`, `Deactivate` or `Reactivate`,
+`Merge into…` and `Remove from club`.
+
+Merge confirmation:
+
+```text
+Merge "Kevin W" into "Kevin"?
+Kevin W: 0 matches · has an account
+Kevin: 12 matches · no account
+After merging, Kevin has the account and 12 matches.
+This cannot be undone.
+[ Cancel ]  [ Merge ]
+```
+
+### 11.12 Club Settings
+
+- All members: `Leave club`
+- Administrators also: club name, time zone, join link with `Copy` and
+  `Reset link`
+
+### 11.13 Account
+
+```text
+Email: amy@example.com      [ Change ]
+Password: not set           [ Set password ]
+Language: English | 中文
+My clubs:
+Wednesday Badminton         [ Open ] [ Leave ]
+Sunday Smash                [ Open ] [ Leave ]
+[ Create a club ]
+[ Sign out ]
+```
+
+### 11.14 Platform (Platform Owner)
+
+```text
+Clubs
+Wednesday Badminton   Admins: Jack   Members: 8
+Sunday Smash          Admins: Amy    Members: 6
+[ Create club ]
+```
+
+## 12. Schedule Requirements
+
+The schedule is generated before it is confirmed.
+
+### 12.1 General Requirements
+
+- Generate all matches before the session starts.
+- Every match has exactly two pairs of two different players.
+- A player cannot appear twice in the same match.
+- Player appearances are balanced according to the format.
+- Avoid repeated teammate pairs whenever possible.
+- Six-player format only: no player sits out two matches in a row, no player
+  plays more than three matches in a row, and repeated teammate pairs do not
+  play back to back.
+- Do not show non-playing players in the schedule.
+
+The five-player format needs no ordering rule: each player sits out exactly
+one match, so the players sitting out the first and last matches always play
+four in a row.
+
+### 12.2 Five-Player Acceptance Rule
+
+For five selected players, the five-match schedule must satisfy:
+
+- Every player appears in exactly four matches.
+- Every unordered pair of players appears as teammates exactly once.
+
+### 12.3 Six-Player Acceptance Rule
+
+For six selected players, the nine-match schedule must satisfy:
+
+- Every player appears in exactly six matches.
+- Every unordered player pair appears as teammates at least once.
+- Exactly three teammate-pair occurrences are repeats across the full
+  schedule.
+- No teammate pair appears more than twice.
+
+## 13. Score Rules
+
+- Scores are entered only after a match ends.
+- Individual points are not recorded.
+- Official badminton scoring rules such as win-by-two or a score cap are not
+  enforced.
+- Both scores must be non-negative whole numbers.
+- Scores cannot be equal.
+- The pair with the higher score wins.
+- An administrator may correct a saved score after confirmation.
+- The interface always labels scores with the pair's player names, never with
+  `Team A` or `Team B`.
+
+### 13.1 Session Standings
+
+Each session shows a ranking of its players, updated after every saved or
+corrected score.
+
+- Only finished matches in that session count.
+- For each player: wins, losses, and point difference (their pair's score
+  minus the opposing pair's score, summed over their finished matches).
+- Players are ranked by most wins, then by higher point difference.
+- Players with the same wins and point difference share the same rank.
+- Standings are visible to every member of the club.
+- Standings cover one session only; there is no all-time ranking.
+
+## 14. Language
+
+- Every screen, message and email is available in English and Simplified
+  Chinese.
+- Simplified Chinese is the default. Every first visit shows Chinese,
+  whatever the browser's language.
+- The user can switch language at any time from the login screen or the menu.
+  The choice is saved to the account and used for that account's emails.
+- Player names, club names and session titles are shown exactly as entered and
+  are never translated.
+- Dates are shown as `YYYY-MM-DD` in both languages.
+
+## 15. Time
+
+- Each club has a time zone, set when the club is created and changeable by an
+  administrator.
+- A session date is a calendar date in the club's time zone. `New Session`
+  defaults to today in that time zone.
+
+## 16. Data Model
+
+These are logical records; exact names may differ in implementation.
+
+- **Account**: email, optional password (stored only in a secure, one-way
+  form), language, created and updated times.
+- **Club**: name, time zone, join link code, the account that created it,
+  created and updated times.
+- **Player**: club, display name, active flag, linked account (optional),
+  invited email (only while no account is linked), role (`member` or `admin`,
+  only when an account is linked), created and updated times.
+- **Join request**: club, account, requested name, status (`pending`,
+  `approved`, `declined` or `cancelled`), the administrator who decided, and
+  when.
+- **Session**: club, title, date, player list, format, status (`active` or
+  `completed`), current match number, the account that created it, created and
+  updated times.
+- **Match**: club, session, session title and date (copied to make history
+  lists cheaper), match number, the two pairs, all four players, both scores,
+  winner, status (`pending`, `current` or `finished`), version, the account
+  that recorded the score, recorded, created and updated times.
+- **Login code**: email, purpose (`login` or `change email`), the code (stored
+  only in a one-way form), expiry time and wrong-entry count.
+- **Login**: account, browser description, last used time and expiry time.
+
+Sessions are saved only when the schedule is confirmed; drafts exist only on
+the administrator's screen.
+
+## 17. Concurrency and Data Integrity
+
+Several administrators may have the same session open.
+
+### 17.1 Save Result
+
+A save-result request includes the match, both scores and the match version
+the administrator saw. The server must:
+
+1. Check that the caller is an administrator of the match's club.
+2. Check the score values.
+3. Check that the version still matches the saved match.
+4. Save the result, winner, recorder, time and new version together with the
+   next match becoming `current` or the session becoming `completed`. If any
+   part fails, nothing changes.
+5. If the version is out of date, reject the save and return the latest saved
+   match.
+
+### 17.2 Score Correction
+
+Score correction uses the same version check. The confirmation shows the
+currently saved score before it is replaced.
+
+### 17.3 Other Rules
+
+- If two administrators handle the same join request, the second one sees that
+  it has already been handled.
+- Name uniqueness is enforced on the server, including when two players are
+  added at the same moment.
+- Merging, linking an account to a player, and removing a member each succeed
+  or fail as a whole.
+
+## 18. Platform, Hosting and Cost
+
+### 18.1 Hosting
+
+The first version runs locally only (see Section 20). Nothing is deployed and
+the server `vmiss` is not changed. The plan below applies when deployment is
+done later.
+
+- Web address: `https://bm.xiti.fyi`. The `xiti.fyi` domain is managed in
+  Cloudflare.
+- The app and its data run on the existing server `vmiss`.
+- The server is reached only through a Cloudflare Tunnel. No inbound ports are
+  opened on the server, and Cloudflare provides HTTPS.
+- The database is backed up daily on the server, and backups are kept for 14
+  days.
+
+### 18.2 Email
+
+- Login and email-change codes are sent through Resend's free plan. At the
+  time of writing it allows 100 emails per day and 3,000 per month.
+- Sender: `Badminton Club <noreply@bm.xiti.fyi>`. The `bm.xiti.fyi` sending
+  domain is verified in Resend by adding the DNS records Resend provides in
+  Cloudflare. It is send-only and has no mailbox.
+
+### 18.3 Cost Rules
+
+- Use only free tiers. No paid services.
+- A free Cloudflare Turnstile check protects code requests from bots, which
+  also protects the daily email limit.
+- Do not use file storage, real-time connections or long-lived listeners.
+- Create all match records once when a session is confirmed.
+- Save one final-score update per completed match. Do not record per-point
+  events.
+- Paginate history and session lists; default to 20 records.
+- Calculate standings and history totals when viewed; do not store them.
+
+## 19. Risks
+
+- **Access from mainland China**: users there reach the site through
+  Cloudflare's global network, which can be slow or unstable at times. The site
+  has no ICP filing, so hosting inside mainland China is not an option. Test
+  from China early.
+- **Email delivery to Chinese mailboxes**: login codes sent to QQ, 163 and
+  similar mailboxes may be delayed or marked as spam. Test early; password
+  login is the fallback.
+- **Daily email limit**: all clubs share 100 emails per day. Logins that last
+  30 days and optional passwords keep usage low. If the limit is reached, code
+  login pauses until the next day.
+- **Single server**: if `vmiss` is lost, backups stored on it are lost too.
+  Copying backups off the server is recommended but not part of the first
+  version.
+
+## 20. Local Development
+
+The app runs on a developer's computer with no accounts, keys or Docker. It
+needs Node.js 24 or later.
+
+```sh
+npm install
+npm run seed -- --reset
+npm run dev
+```
+
+- Open `http://localhost:3000`. A phone on the same network can open the
+  address that `npm run dev` prints.
+- Codes are not emailed. They are printed in the terminal running
+  `npm run dev` and shown at `http://localhost:3000/dev/mail`. This page exists
+  only in local development.
+- No human check runs locally.
+- `npm run seed -- --reset` deletes all local data and creates demo data. It
+  also works while `npm run dev` is running. Without `--reset` it only fills an
+  empty database.
+- Demo accounts, all with the password `password123`:
+  - `owner@example.com`: the platform owner, with no club yet.
+  - `admin@example.com`: Jack, administrator of `周三羽毛球` and member of
+    `Sunday Smash`.
+  - `amy@example.com`: Amy, member of `周三羽毛球` and administrator of
+    `Sunday Smash`. She uses English.
+  - `kevin@example.com`: Kevin, waiting for approval to join `周三羽毛球`.
+- `周三羽毛球` has two completed sessions, a session in progress at match 4,
+  an invited player, an inactive player, and Kevin's join request, which
+  matches a player without an account.
+- Local data is stored in `data/dev.db`, which is not committed.
+
+## 21. Testing
+
+`npm test` runs every test. Neither suite needs network access.
+
+### 21.1 Behavior Tests
+
+- Written as Given/When/Then scenarios in `features/`, one file per area.
+  Together they cover every acceptance criterion in Section 22.
+- Each scenario runs against the real app in a phone-size browser (360 pixels
+  wide), with a fresh database. Codes are read from the local inbox, as in
+  local development.
+- Scenarios that depend on time, such as code expiry, password lock and the
+  30-day login, move the app's clock forward for that scenario only.
+- `npm run test:behavior` runs them. `npm run test:behavior:ui` opens them in
+  a window to watch them step by step.
+
+### 21.2 Unit Tests
+
+- Schedule generation: hundreds of generated schedules for 5 and 6 players
+  are checked against every rule in Section 12, and tampered schedules are
+  rejected.
+- Score validation, standings, win rate, names, emails and dates.
+- Rules that are hard to reach from a browser: the human check, the site-wide
+  email limit, the per-network limit, codes and passwords stored only in a
+  one-way form, saving a result and opening the next match as one step, the
+  version check, strict match order, administrator-only actions, merging and
+  the last administrator.
+- Every English message exists in Chinese with the same placeholders.
+- `npm run test:unit` runs them.
+
+### 21.3 Continuous Integration
+
+A GitHub Actions workflow runs the type check and `npm test` on Node.js 24 and
+26 for every push and pull request. While the project is local only, it runs
+once the repository is pushed.
+
+## 22. Acceptance Criteria
+
+### 22.1 Login and Accounts
+
+- [ ] A new email receives a code, and entering it creates the account; there
+  is no separate sign-up form.
+- [ ] Codes expire after 10 minutes, work once, and stop working after 5 wrong
+  entries.
+- [ ] A new code cannot be requested within 60 seconds, and no email receives
+  more than 10 codes per day.
+- [ ] Code requests require the human check.
+- [ ] A user can set a password and log in with it; a wrong password never
+  reveals whether the email has an account.
+- [ ] Password login is blocked for 15 minutes after 5 wrong tries, while code
+  login still works.
+- [ ] A login lasts 30 days from last use; `Sign out` ends it.
+- [ ] Changing email requires a code sent to the new address; changing
+  password or email signs out other browsers.
+
+### 22.2 Clubs and Membership
+
+- [ ] Any account holder can create a club and becomes its administrator,
+  with at most 5 clubs per account.
+- [ ] The platform owner can create a club and name its first administrator
+  by email.
+- [ ] Opening a join link lets a logged-in user request to join; the link is
+  the only way to request.
+- [ ] Resetting a join link makes the old link stop working.
+- [ ] A join request asking for the name of a member who has an account is
+  refused.
+- [ ] An administrator can approve a request as a new player, approve it as an
+  existing player without an account, or decline it.
+- [ ] A player added with an email becomes linked as soon as that email logs
+  in, without a request.
+- [ ] A member can leave, and an administrator can remove a member; the player
+  and its history remain.
+- [ ] One account can belong to several clubs and switch between them.
+
+### 22.3 Players and Administrators
+
+- [ ] An administrator can add, rename, deactivate, reactivate and select
+  players.
+- [ ] A member can rename their own player and no other.
+- [ ] Duplicate active player names within a club are rejected, ignoring case.
+- [ ] Players without accounts can be selected for sessions.
+- [ ] An administrator can add a new player from the New Session screen.
+- [ ] Merging gives the target player all matches of both players and the
+  account, if any.
+- [ ] Merging is refused when both players have accounts or appear in the same
+  session.
+- [ ] An administrator can give and remove administrator rights; the last
+  administrator cannot be removed, demoted or leave.
+
+### 22.4 Visibility
+
+- [ ] A member can see every session, match, score and standings table of
+  their club.
+- [ ] An account holder cannot see anything of a club they are not a member
+  of, except its name.
+- [ ] No data from one club appears in another club.
+- [ ] Only administrators see email addresses.
+- [ ] `My Matches` and `My History` show only the user's own player.
+
+### 22.5 Five-Player Schedule
+
+- [ ] Selecting exactly five players generates exactly five matches.
+- [ ] Each player appears exactly four times.
+- [ ] Every pair is teammates exactly once.
+
+### 22.6 Six-Player Schedule
+
+- [ ] Selecting exactly six players generates exactly nine matches.
+- [ ] Each player appears exactly six times.
+- [ ] Every pair is teammates at least once, and no pair more than twice.
+- [ ] No player sits out two matches in a row or plays more than three in a
+  row.
+- [ ] Repeated teammate pairs do not play back to back.
+
+### 22.7 Session Flow
+
+- [ ] The administrator can review all generated matches before starting.
+- [ ] The administrator can regenerate only before confirming the schedule.
+- [ ] Nothing is saved before `Confirm and Start`.
+- [ ] The app shows the current match and match number.
+- [ ] The app does not display resting players.
+- [ ] Matches are scored strictly in schedule order from the pre-generated
+  schedule.
+- [ ] An administrator can end a session early; unplayed matches are removed
+  and finished matches still count.
+- [ ] An active session with no finished matches can be deleted.
+- [ ] While a session is active, Home shows the current match to
+  administrators and other members, and the next match to its players.
+
+### 22.8 Scores
+
+- [ ] Only administrators of the club can save or edit final scores.
+- [ ] Equal scores and invalid values are rejected.
+- [ ] A saved score determines the winner.
+- [ ] A stale concurrent save is rejected instead of silently overwriting
+  data.
+- [ ] Score fields are labeled with player names; `Team A` and `Team B` never
+  appear.
+- [ ] Saving a result and advancing the session succeed or fail together.
+
+### 22.9 History and Standings
+
+- [ ] `My History` lists only the player's finished matches in the current
+  club, newest first, 20 at a time.
+- [ ] History totals cover all finished matches in the club, not only the
+  loaded page.
+- [ ] Win rate is rounded to one decimal place and shows `—` with no matches.
+- [ ] Session Detail shows wins, losses and point difference for each player,
+  updated after every saved or corrected score.
+- [ ] Players are ranked by wins, then point difference; equal players share
+  a rank.
+
+### 22.10 Language and Device
+
+- [ ] Every screen, message and email is available in English and Chinese.
+- [ ] The first visit shows Simplified Chinese, and the chosen language is
+  saved to the account.
+- [ ] Every screen works on a phone 360 pixels wide without sideways
+  scrolling.
+
+## 23. Future Enhancements (Out of Scope)
+
+- Seven or more players
+- Multiple courts
+- Dynamic rotation after late arrivals, early departures or injuries
+- Player skill levels and balanced teams
+- Live scoring
+- Partner win-rate analytics
+- All-time leaderboards and rankings
+- Notification emails, such as an approved join request or a new session
+- Adding the app to the phone's home screen
+- A public club directory
+- Deleting accounts and clubs within the app
+- Copying backups off the server
+- Deploying to `vmiss` with a Cloudflare Tunnel, as planned in Section 18
+- Fee splitting
