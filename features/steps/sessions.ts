@@ -1,0 +1,383 @@
+import { DataTable } from 'playwright-bdd'
+import type { Page } from '@playwright/test'
+import { formatWinRate } from '../../src/lib/domain/format'
+import { myNextMatch } from '../../src/lib/domain/homeCard'
+import { generateSchedule, type ScheduledMatch } from '../../src/lib/domain/schedule'
+import { all, get } from '../../src/lib/server/db'
+import { confirmSession, saveResult } from '../../src/lib/server/sessions'
+import { Given, Then, When, expect, submit, type World } from './world'
+
+function names(list: string): string[] {
+  return list
+    .split(',')
+    .map((n) => n.trim())
+    .filter(Boolean)
+}
+
+function createSession(world: World, title: string, club: string, playerNames: string[], date?: string, schedule?: ScheduledMatch[]) {
+  const playerIds = playerNames.map((name) => world.playerId(club, name))
+  const clubId = world.club(club).id
+  const id = confirmSession(world.ctx(), world.adminOf(club), clubId, {
+    title,
+    date: date ?? world.today(club),
+    playerIds,
+    schedule: schedule ?? generateSchedule(playerIds),
+  })
+  world.sessions.set(title, { id, clubId })
+  return id
+}
+
+function currentMatch(world: World, title: string) {
+  return get<{ id: string; version: number; match_number: number }>(
+    world.ctx().db,
+    `SELECT id, version, match_number FROM matches WHERE session_id = ? AND status = 'current'`,
+    world.session(title).id,
+  )
+}
+
+function scoreMatches(world: World, title: string, count: number) {
+  const session = world.session(title)
+  const adminId = world.adminOf(clubName(world, session.clubId))
+  for (let i = 0; i < count; i++) {
+    const match = currentMatch(world, title)
+    if (!match) return
+    const n = match.match_number
+    saveResult(world.ctx(), adminId, {
+      matchId: match.id,
+      scoreA: n % 2 ? 21 : 10 + n,
+      scoreB: n % 2 ? 10 + n : 21,
+      expectedVersion: match.version,
+    })
+  }
+}
+
+function clubName(world: World, clubId: string): string {
+  for (const [name, entry] of world.clubs) if (entry.id === clubId) return name
+  throw new Error(`Unknown club id ${clubId}`)
+}
+
+// ---------- Setting up sessions ----------
+
+Given(
+  'a session {string} in club {string} with players {string}',
+  async ({ world }, title: string, club: string, list: string) => {
+    createSession(world, title, club, names(list))
+  },
+)
+
+Given(
+  'a session {string} on {string} in club {string} with players {string}',
+  async ({ world }, title: string, date: string, club: string, list: string) => {
+    createSession(world, title, club, names(list), date)
+  },
+)
+
+Given(
+  'a five-player session {string} in club {string} with this schedule:',
+  async ({ world }, title: string, club: string, table: DataTable) => {
+    const pair = (text: string) => text.split('+').map((n) => world.playerId(club, n.trim())) as [string, string]
+    const schedule = table.hashes().map((row) => ({ teamA: pair(row['pair 1']), teamB: pair(row['pair 2']) }))
+    const players = [...new Set(table.hashes().flatMap((row) => [row['pair 1'], row['pair 2']]).flatMap((p) => p.split('+').map((n) => n.trim())))]
+    createSession(world, title, club, players, undefined, schedule)
+  },
+)
+
+Given('the first {int} matches of session {string} are scored', async ({ world }, count: number, title: string) => {
+  scoreMatches(world, title, count)
+})
+
+Given('all matches of session {string} are scored', async ({ world }, title: string) => {
+  scoreMatches(world, title, 9)
+})
+
+Given('match {int} of session {string} ended {int}:{int}', async ({ world }, n: number, title: string, a: number, b: number) => {
+  const match = currentMatch(world, title)!
+  expect(match.match_number).toBe(n)
+  const session = world.session(title)
+  saveResult(world.ctx(), world.adminOf(clubName(world, session.clubId)), {
+    matchId: match.id,
+    scoreA: a,
+    scoreB: b,
+    expectedVersion: match.version,
+  })
+})
+
+Given(
+  '{string} has played {int} complete six-player sessions in club {string}',
+  async ({ world }, alias: string, count: number, club: string) => {
+    const others = all<{ display_name: string }>(
+      world.ctx().db,
+      `SELECT display_name FROM players WHERE club_id = ? AND active = 1 AND display_name <> ? ORDER BY created_at LIMIT 5`,
+      world.club(club).id,
+      alias,
+    ).map((r) => r.display_name)
+    for (let i = 1; i <= count; i++) {
+      const title = `Played ${i}`
+      createSession(world, title, club, [alias, ...others], `2026-02-${String(i).padStart(2, '0')}`)
+      scoreMatches(world, title, 9)
+    }
+  },
+)
+
+// ---------- New session screen ----------
+
+When(
+  'I start a new session {string} with players {string}',
+  async ({ world }, title: string, list: string) => {
+    const page = world.page
+    const club = [...world.clubs.values()][0]
+    await page.goto(`/c/${club.id}/sessions/new`)
+    await page.getByLabel('Session name', { exact: true }).fill(title)
+    for (const name of names(list)) await page.getByLabel(name, { exact: true }).check()
+  },
+)
+
+async function reviewedSchedule(page: Page): Promise<{ teamA: string[]; teamB: string[] }[]> {
+  const rows = await page.getByTestId('review-match').allTextContents()
+  return rows.map((text) => {
+    const [, a, b] = text.match(/^Match \d+: (.+) vs (.+)$/)!
+    return { teamA: a.split(' + '), teamB: b.split(' + ') }
+  })
+}
+
+function teammateCounts(matches: { teamA: string[]; teamB: string[] }[]) {
+  const counts = new Map<string, number[]>()
+  matches.forEach((m, index) => {
+    for (const team of [m.teamA, m.teamB]) {
+      const key = [...team].sort().join('|')
+      counts.set(key, [...(counts.get(key) ?? []), index])
+    }
+  })
+  return counts
+}
+
+Then('the schedule has {int} matches', async ({ world }, count: number) => {
+  await expect(world.page.getByTestId('review-match')).toHaveCount(count)
+})
+
+Then('each player plays {int} matches in the schedule', async ({ world }, count: number) => {
+  const matches = await reviewedSchedule(world.page)
+  const appearances = new Map<string, number>()
+  for (const m of matches) for (const p of [...m.teamA, ...m.teamB]) appearances.set(p, (appearances.get(p) ?? 0) + 1)
+  for (const [player, n] of appearances) expect(n, player).toBe(count)
+})
+
+Then('every pair of players are teammates exactly once in the schedule', async ({ world }) => {
+  const counts = teammateCounts(await reviewedSchedule(world.page))
+  expect(counts.size).toBe(10)
+  for (const list of counts.values()) expect(list).toHaveLength(1)
+})
+
+Then('every pair of players are teammates at least once and at most twice in the schedule', async ({ world }) => {
+  const counts = teammateCounts(await reviewedSchedule(world.page))
+  expect(counts.size).toBe(15)
+  for (const list of counts.values()) expect(list.length).toBeLessThanOrEqual(2)
+})
+
+Then('exactly {int} teammate pairs repeat in the schedule', async ({ world }, repeats: number) => {
+  const counts = teammateCounts(await reviewedSchedule(world.page))
+  expect([...counts.values()].filter((l) => l.length === 2)).toHaveLength(repeats)
+})
+
+Then('no player sits out two matches in a row or plays more than three in a row', async ({ world }) => {
+  const matches = await reviewedSchedule(world.page)
+  const players = new Set(matches.flatMap((m) => [...m.teamA, ...m.teamB]))
+  for (const player of players) {
+    const plays = matches.map((m) => [...m.teamA, ...m.teamB].includes(player))
+    for (let i = 1; i < plays.length; i++) expect(plays[i] || plays[i - 1], `${player} sits out twice in a row`).toBe(true)
+    let streak = 0
+    for (const p of plays) {
+      streak = p ? streak + 1 : 0
+      expect(streak, `${player} plays more than three in a row`).toBeLessThanOrEqual(3)
+    }
+  }
+})
+
+Then('repeated teammate pairs do not play back to back', async ({ world }) => {
+  const counts = teammateCounts(await reviewedSchedule(world.page))
+  for (const list of counts.values()) {
+    for (let k = 1; k < list.length; k++) expect(list[k] - list[k - 1]).not.toBe(1)
+  }
+})
+
+Then('every match in the schedule lists exactly {int} players', async ({ world }, count: number) => {
+  for (const m of await reviewedSchedule(world.page)) expect(new Set([...m.teamA, ...m.teamB]).size).toBe(count)
+})
+
+// ---------- Scoring ----------
+
+async function enterScores(page: Page, a: string, b: string) {
+  const section = page.getByTestId('current-match')
+  const inputs = section.getByRole('textbox')
+  await inputs.nth(0).fill(a)
+  await inputs.nth(1).fill(b)
+  await submit(page, () => section.getByRole('button', { name: 'Save Result and Open Next Match' }).click())
+}
+
+When('I save the score {int} to {int} for the current match', async ({ world }, a: number, b: number) => {
+  const before = await world.page.getByTestId('current-match').textContent()
+  await enterScores(world.page, String(a), String(b))
+  await expect(world.page.getByTestId('current-match')).not.toHaveText(before ?? '')
+})
+
+When('I enter the scores {string} and {string} for the current match', async ({ world }, a: string, b: string) => {
+  await enterScores(world.page, a, b)
+})
+
+Then('only the current match has score fields', async ({ world }) => {
+  await expect(world.page.getByTestId('current-match').getByRole('textbox')).toHaveCount(2)
+  await expect(world.page.getByTestId('all-matches').getByRole('textbox')).toHaveCount(0)
+})
+
+Then('I see a score field labeled {string}', async ({ world }, label: string) => {
+  await expect(world.page.getByTestId('current-match').getByLabel(label, { exact: true })).toBeVisible()
+})
+
+Then('match {int} shows {string}', async ({ world }, n: number, text: string) => {
+  await expect(world.page.getByTestId('match-row').nth(n - 1)).toContainText(text)
+})
+
+Then('the session shows {int} matches', async ({ world }, count: number) => {
+  await expect(world.page.getByTestId('match-row')).toHaveCount(count)
+})
+
+Then('session {string} is completed', async ({ world }, title: string) => {
+  const row = get<{ status: string }>(world.ctx().db, 'SELECT status FROM sessions WHERE id = ?', world.session(title).id)
+  expect(row?.status).toBe('completed')
+})
+
+Then('the standings are:', async ({ world }, table: DataTable) => {
+  const rows = world.page.getByTestId('standing-row')
+  const expected = table.hashes()
+  await expect(rows).toHaveCount(expected.length)
+  for (const [i, row] of expected.entries()) {
+    const cells = rows.nth(i).locator('td')
+    await expect(cells).toHaveText([row.rank, row.player, row.W, row.L, row['+/-']])
+  }
+})
+
+When('I correct match {int} to {int} and {int}', async ({ world }, n: number, a: number, b: number) => {
+  const row = world.page.getByTestId('match-row').nth(n - 1)
+  await row.getByRole('button', { name: 'Edit Result' }).click()
+  const inputs = row.getByRole('textbox')
+  await inputs.nth(0).fill(String(a))
+  await inputs.nth(1).fill(String(b))
+  await row.getByRole('button', { name: 'Save', exact: true }).click()
+})
+
+Then('match {int} of session {string} is saved as {int}:{int}', async ({ world }, n: number, title: string, a: number, b: number) => {
+  const row = get<{ score_a: number; score_b: number }>(
+    world.ctx().db,
+    'SELECT score_a, score_b FROM matches WHERE session_id = ? AND match_number = ?',
+    world.session(title).id,
+    n,
+  )
+  expect([row?.score_a, row?.score_b]).toEqual([a, b])
+})
+
+Given('{string} has the session {string} open on another browser', async ({ world }, alias: string, title: string) => {
+  const page = await world.otherPage(alias)
+  const session = world.session(title)
+  await page.goto(`/c/${session.clubId}/sessions/${session.id}`)
+  await expect(page.getByTestId('current-match').getByRole('textbox')).toHaveCount(2)
+})
+
+When(
+  'on the other browser {string} saves the score {int} to {int} for the current match',
+  async ({ world }, alias: string, a: number, b: number) => {
+    await enterScores(await world.otherPage(alias), String(a), String(b))
+  },
+)
+
+Then('the other browser shows {string}', async ({ world }, text: string) => {
+  const [page] = [...world.others.values()]
+  await expect(page.getByText(text).first()).toBeVisible()
+})
+
+Then(
+  'the Home card tells {string} when they play next in session {string}',
+  async ({ world }, alias: string, title: string) => {
+    const session = world.session(title)
+    const club = clubName(world, session.clubId)
+    const playerId = world.playerId(club, alias)
+    const rows = all<{ match_number: number; status: string }>(
+      world.ctx().db,
+      `SELECT m.match_number, m.status FROM matches m JOIN match_players mp ON mp.match_id = m.id
+       WHERE m.session_id = ? AND mp.player_id = ?`,
+      session.id,
+      playerId,
+    )
+    const next = myNextMatch(1, rows.filter((r) => r.status !== 'finished').map((r) => r.match_number))
+    const total = 9
+    const text =
+      next.kind === 'playing'
+        ? `You're playing now · Match ${next.matchNumber}/${total}`
+        : next.kind === 'next'
+          ? `You're up next · Match ${next.matchNumber}/${total}`
+          : next.kind === 'later'
+            ? `You play in ${next.matchesAway} matches · Match ${next.matchNumber}/${total}`
+            : 'No more matches for you in this session'
+    await expect(world.page.getByTestId('session-card')).toContainText(text)
+  },
+)
+
+// ---------- My Matches and My History ----------
+
+Then(
+  'My Matches lists the unfinished matches of {string} in session {string}',
+  async ({ world }, alias: string, title: string) => {
+    const session = world.session(title)
+    const playerId = world.playerId(clubName(world, session.clubId), alias)
+    const expected = all(
+      world.ctx().db,
+      `SELECT m.id FROM matches m JOIN match_players mp ON mp.match_id = m.id
+       WHERE m.session_id = ? AND mp.player_id = ? AND m.status <> 'finished'`,
+      session.id,
+      playerId,
+    ).length
+    const items = world.page.getByTestId('match-item')
+    await expect(items).toHaveCount(expected)
+    for (const text of await items.allTextContents()) expect(text).toMatch(/Status: (Upcoming|Current)/)
+  },
+)
+
+Then('every listed match includes {string}', async ({ world }, name: string) => {
+  const items = world.page.getByTestId('match-item')
+  await expect(items.first()).toBeVisible()
+  for (const text of await items.allTextContents()) expect(text).toContain(name)
+})
+
+Then(
+  'the history totals match the finished matches of {string} in club {string}',
+  async ({ world }, alias: string, club: string) => {
+    const playerId = world.playerId(club, alias)
+    const rows = all<{ winner: string; side: string }>(
+      world.ctx().db,
+      `SELECT m.winner, mp.side FROM matches m JOIN match_players mp ON mp.match_id = m.id
+       WHERE mp.player_id = ? AND m.status = 'finished'`,
+      playerId,
+    )
+    const wins = rows.filter((r) => r.winner === r.side).length
+    await expect(world.page.getByTestId('history-total')).toHaveText(String(rows.length))
+    await expect(world.page.getByTestId('history-wins')).toHaveText(String(wins))
+    await expect(world.page.getByTestId('history-losses')).toHaveText(String(rows.length - wins))
+    await expect(world.page.getByTestId('history-rate')).toHaveText(formatWinRate(wins, rows.length))
+    await expect(world.page.getByTestId('match-item')).toHaveCount(rows.length)
+  },
+)
+
+Then('the first match in my history is from {string}', async ({ world }, date: string) => {
+  await expect(world.page.getByTestId('match-item').first()).toContainText(date)
+})
+
+Then('I see {int} matches in my history', async ({ world }, count: number) => {
+  await expect(world.page.getByTestId('match-item')).toHaveCount(count)
+})
+
+Then('my history totals show {int} matches', async ({ world }, count: number) => {
+  await expect(world.page.getByTestId('history-total')).toHaveText(String(count))
+})
+
+Then('the win rate shows {string}', async ({ world }, text: string) => {
+  await expect(world.page.getByTestId('history-rate')).toHaveText(text)
+})

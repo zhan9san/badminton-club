@@ -1,0 +1,88 @@
+Feature: Scores and standings
+  Only administrators save and correct final scores. Standings are calculated
+  from the finished matches of one session.
+
+  Background:
+    Given a club "Wed" with admin "Jack"
+    And the club "Wed" has players "Amy, Kevin, Tony, Wang"
+    And a five-player session "Week 1" in club "Wed" with this schedule:
+      | pair 1       | pair 2       |
+      | Jack + Amy   | Kevin + Tony |
+      | Jack + Kevin | Amy + Wang   |
+      | Jack + Tony  | Kevin + Wang |
+      | Jack + Wang  | Amy + Tony   |
+      | Amy + Kevin  | Tony + Wang  |
+    And I am logged in as "Jack"
+
+  Scenario: Score fields are labeled with the players' names, never Team A or Team B
+    When I open the session "Week 1"
+    Then I see a score field labeled "Jack + Amy"
+    And I see a score field labeled "Kevin + Tony"
+    And I do not see "Team A"
+    And I do not see "Team B"
+
+  Scenario Outline: Invalid scores are rejected
+    When I open the session "Week 1"
+    And I enter the scores "<first>" and "<second>" for the current match
+    Then I see the error "<error>"
+    And I see "Current: Match 1/5"
+
+    Examples:
+      | first | second | error                                       |
+      | 21    | 21     | Scores cannot be equal.                     |
+      | -1    | 21     | Scores must be whole numbers of 0 or more.  |
+      | 20.5  | 21     | Scores must be whole numbers of 0 or more.  |
+      |       | 21     | Scores must be whole numbers of 0 or more.  |
+
+  Scenario: A saved score decides the winner and the standings rank by wins, then point difference
+    When I open the session "Week 1"
+    And I save the score 21 to 10 for the current match
+    Then I see "Standings after Match 1/5"
+    And the standings are:
+      | rank | player | W | L | +/- |
+      | 1    | Jack   | 1 | 0 | +11 |
+      | 1    | Amy    | 1 | 0 | +11 |
+      | 3    | Wang   | 0 | 0 | 0   |
+      | 4    | Kevin  | 0 | 1 | -11 |
+      | 4    | Tony   | 0 | 1 | -11 |
+    When I save the score 21 to 19 for the current match
+    Then the standings are:
+      | rank | player | W | L | +/- |
+      | 1    | Jack   | 2 | 0 | +13 |
+      | 2    | Amy    | 1 | 1 | +9  |
+      | 3    | Kevin  | 1 | 1 | -9  |
+      | 4    | Wang   | 0 | 1 | -2  |
+      | 5    | Tony   | 0 | 1 | -11 |
+
+  Scenario: Correcting a score shows the old and new scores and updates the standings
+    Given match 1 of session "Week 1" ended 21:10
+    When I open the session "Week 1"
+    And I correct match 1 to 10 and 21
+    Then I see "Replace the saved score Jack + Amy 21 : 10 Kevin + Tony with Jack + Amy 10 : 21 Kevin + Tony?"
+    When I confirm
+    Then match 1 shows "10 : 21"
+    And the standings are:
+      | rank | player | W | L | +/- |
+      | 1    | Kevin  | 1 | 0 | +11 |
+      | 1    | Tony   | 1 | 0 | +11 |
+      | 3    | Wang   | 0 | 0 | 0   |
+      | 4    | Jack   | 0 | 1 | -11 |
+      | 4    | Amy    | 0 | 1 | -11 |
+
+  Scenario: Members cannot save or edit scores
+    Given match 1 of session "Week 1" ended 21:10
+    And "Lily" is a member of club "Wed"
+    And I am logged in as "Lily"
+    When I open the session "Week 1"
+    Then I see "Standings after Match 1/5"
+    And I do not see a "Save Result and Open Next Match" button
+    And I do not see "Edit Result"
+
+  Scenario: A stale save from a second admin is rejected instead of overwriting
+    Given "Amy" is an admin of club "Wed"
+    And "Amy" has the session "Week 1" open on another browser
+    When I open the session "Week 1"
+    And I save the score 21 to 15 for the current match
+    And on the other browser "Amy" saves the score 10 to 21 for the current match
+    Then the other browser shows "Someone else saved this match first."
+    And match 1 of session "Week 1" is saved as 21:15
