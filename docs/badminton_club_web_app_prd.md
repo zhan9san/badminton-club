@@ -14,8 +14,8 @@ rules and standings rules are unchanged. Identity, access and multi-club
 support are new.
 
 The product is text-only and is designed to run on one existing server and
-free service tiers. The first version runs locally only; deployment is
-planned for later (see Section 18). It does not include photos, chat,
+free service tiers. It runs at `https://bm.xiti.fyi` (see Section 18) and
+locally for development (see Section 20). It does not include photos, chat,
 payments, live point-by-point scoring, or emails other than login codes.
 
 ## 2. Goals
@@ -805,17 +805,19 @@ currently saved score before it is replaced.
 
 ### 18.1 Hosting
 
-The first version runs locally only (see Section 20). Nothing is deployed and
-the server `vmiss` is not changed. The plan below applies when deployment is
-done later.
-
 - Web address: `https://bm.xiti.fyi`. The `xiti.fyi` domain is managed in
   Cloudflare.
-- The app and its data run on the existing server `vmiss`.
+- The app and its data run on the existing server `vmiss`, as a background
+  service that restarts with the server. It uses Node.js 24 and at most 300 MB
+  of memory, because the server has 1 GB and runs other services.
 - The server is reached only through a Cloudflare Tunnel. No inbound ports are
   opened on the server, and Cloudflare provides HTTPS.
-- The database is backed up daily on the server, and backups are kept for 14
-  days.
+- The database is backed up every night on the server, and backups are kept
+  for 14 days.
+- The Cloudflare setup (tunnel route, email DNS records and the Turnstile bot
+  check) is described in `deploy/cloudflare.yaml` and applied by a script.
+  New versions are built on a laptop and copied to the server by a script, and
+  the previous version is kept for a rollback.
 
 ### 18.2 Email
 
@@ -918,8 +920,7 @@ npm run dev
 ### 21.3 Continuous Integration
 
 A GitHub Actions workflow runs the type check and `npm test` on Node.js 24 and
-26 for every push and pull request. While the project is local only, it runs
-once the repository is pushed.
+26 for every push and pull request.
 
 ## 22. Acceptance Criteria
 
@@ -1059,5 +1060,4 @@ once the repository is pushed.
 - A public club directory
 - Deleting accounts and clubs within the app
 - Copying backups off the server
-- Deploying to `vmiss` with a Cloudflare Tunnel, as planned in Section 18
 - Fee splitting
