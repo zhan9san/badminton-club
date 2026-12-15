@@ -2,7 +2,7 @@
 
 ## 1. Product Summary
 
-A lightweight WeChat Mini Program for a fixed badminton group. Administrators create a session, select players, generate the full doubles schedule before play starts, and enter only the final score after each match. Players can view their own upcoming matches and personal match history.
+A lightweight WeChat Mini Program for a fixed badminton group. Administrators create a session, select players, generate the full doubles schedule before play starts, and enter only the final score after each match. Players can view their own upcoming matches, their personal match history, and the standings of the sessions they play in.
 
 The MVP is designed for low operating cost and must use text-only data. It does not include photos, videos, chat, payments, live point-by-point scoring, or public registration.
 
@@ -11,7 +11,7 @@ The MVP is designed for low operating cost and must use text-only data. It does 
 - Remove manual work when organizing a small badminton session.
 - Generate a complete, fair doubles schedule before the session starts.
 - Let authorized administrators record the final score of each completed match.
-- Let each player see only their own matches and historical results.
+- Let each player see their own matches, their historical results, and the standings of sessions they play in.
 - Keep the backend usage small enough for a free CloudBase environment during private/experience use.
 
 ## 3. Non-Goals
@@ -58,11 +58,10 @@ An administrator can do everything a player can, plus:
 - Create a session
 - Select participating players
 - Add a guest player while creating a session
-- Choose the supported session format
 - Generate the full schedule
 - Review and confirm the schedule before play begins
 - Record and correct final scores
-- Mark a session as completed
+- End a session early
 - Promote app users to administrator and remove administrator rights
 
 ## 5. Identity and Access
@@ -83,7 +82,7 @@ The application must use the WeChat Mini Program OpenID silently in the backend 
 1. A friend opens the Mini Program experience build.
 2. The app identifies the WeChat user silently.
 3. The app asks: `What name does the group know you by?` The user's WeChat nickname is offered as a suggestion; the user may type any name.
-4. If the name is already used by an active player (ignoring letter case and surrounding spaces), the app asks for a different name, for example by adding a surname initial.
+4. If the name is already used by an active player (ignoring letter case and surrounding spaces), the app explains that the name is taken and, if that player is them, asks them to enter another name for now and ask an admin to merge (see Section 5.3).
 5. The app creates the user's player and opens Home immediately. No administrator action is needed.
 6. Until the player is scheduled, `My Matches` shows: `No matches yet. An admin will add you to a session.`
 7. On later visits, the app identifies the user automatically and opens Home.
@@ -107,7 +106,7 @@ A friend who was added by hand may later open the app and create a second player
 ### 5.5 Authorization Rules
 
 - Only administrators may create, edit, delete, or score sessions; add, rename, deactivate, or merge players; and manage administrators.
-- A user may read only sessions and matches in which their own player participates.
+- A user may read a session, including all of its matches and standings, only if their own player plays in that session. `My Matches` and `My History` list only the user's own matches.
 - The server determines the caller's player from the caller's identity. The client is never trusted to say which player it is.
 - All sensitive reads and writes must be validated server-side using the caller OpenID.
 - The client must not contain any administrator key, database secret, or server credential.
@@ -165,41 +164,51 @@ The app must not display or persist a `resting players` field in the MVP UI. The
 5. Administrator taps `Generate Full Schedule`.
 6. The app generates every match for the session before play starts.
 7. Administrator reviews the complete schedule.
-8. Before confirmation, the administrator may regenerate the entire schedule or return to edit players.
-9. Administrator taps `Confirm and Start`.
+8. Before confirmation, the administrator may regenerate the entire schedule or return to edit players. Nothing is saved until confirmation; leaving the screen discards the draft.
+9. Administrator taps `Confirm and Start`. The session and all of its matches are saved, the session becomes `active`, and match 1 becomes `current`.
 10. The schedule becomes fixed; no remaining match is dynamically regenerated in the MVP.
 
 ### 7.3 Record a Final Score
 
-1. Administrator opens the current unfinished match.
-2. Administrator enters Team A final score and Team B final score.
+1. Administrator opens the current match. Matches are scored strictly in schedule order; skipping or reordering matches is not supported.
+2. Administrator enters the final score for each pair. Each score field is labeled with the pair's player names.
 3. The app validates that both values are non-negative integers and are not equal.
 4. Administrator taps `Save Result and Open Next Match`.
 5. The backend saves the result, marks the match as `finished`, and marks the next pending match as `current`.
 6. If no pending match remains, the session becomes `completed`.
+7. Steps 5 and 6 succeed or fail together; if any part fails, nothing is changed.
 
 ### 7.4 Correct a Score
 
-1. Administrator opens a completed match.
+1. Administrator opens a finished match.
 2. Administrator taps `Edit Result`.
 3. Administrator enters corrected final scores.
 4. The app shows a confirmation dialog with old and new scores.
 5. After confirmation, the backend updates the score and the winner.
 
-### 7.5 View My Matches
+### 7.5 End a Session Early
 
-1. A bound player opens `My Matches`.
-2. The app finds the player record bound to the current OpenID.
-3. The app lists only pending/current matches containing that player.
+1. Administrator opens an active session and taps `End Session`.
+2. The app asks for confirmation and shows how many matches are unplayed.
+3. After confirmation, unplayed matches are removed and the session becomes `completed`.
+4. Finished matches still count toward standings and personal history.
+5. An active session with no finished matches can instead be deleted after confirmation.
+
+### 7.6 View My Matches
+
+1. A player opens `My Matches`.
+2. The app finds the player belonging to the current user.
+3. The app lists only upcoming and current matches containing that player. Finished matches appear in `My History`.
 4. Each match row shows date, session name, match number, teammate, and opposing pair.
 
-### 7.6 View My History
+### 7.7 View My History
 
-1. A bound player opens `My History`.
-2. The app loads only completed matches containing that player, newest first.
-3. The app calculates total matches, wins, losses, and win rate on the client.
-4. The app displays the latest 20 matches by default.
-5. The user may tap `Load More`; the query must use pagination and must not load all history at once.
+1. A player opens `My History`.
+2. The app loads only finished matches containing that player, newest first.
+3. The header shows total matches, wins, losses, and win rate across all of the player's finished matches, not only the matches loaded on screen.
+4. Win rate is rounded to one decimal place; it shows `—` when the player has no finished matches.
+5. The app displays the latest 20 matches by default.
+6. The user may tap `Load More`; the list must use pagination and must not load all history at once.
 
 ## 8. Screens
 
@@ -209,6 +218,11 @@ The app must not display or persist a `resting players` field in the MVP UI. The
 - `My History`
 - `Manage Sessions` (administrator only)
 - `Players` (administrator only)
+
+While a session is active, Home also shows a card at the top:
+
+- Administrators: `Now playing: Wednesday Badminton · Match 4/9`, which opens score entry.
+- Players in the session: their next match, e.g. `You're up next · Match 5/9` or `You play in 2 matches`.
 
 First-time users see the Welcome screen (Section 8.8) before Home.
 
@@ -221,7 +235,7 @@ Session name · Date · Match 3/9
 Jack + Amy
 vs
 Kevin + Tony
-Status: Upcoming / Current / Finished
+Status: Upcoming / Current
 ```
 
 ### 8.3 My History
@@ -246,9 +260,10 @@ Result: Win
 ### 8.4 Manage Sessions
 
 - Create new session
-- List draft, active, and completed sessions
+- List active and completed sessions
 - Open a session
-- Delete a draft or test session after confirmation
+- End an active session early (see Section 7.5)
+- Delete an active session that has no finished matches, after confirmation
 
 ### 8.5 New Session
 
@@ -280,9 +295,10 @@ Wednesday Badminton
 Current: Match 4/9
 Jack + Amy vs Kevin + Tony
 
-Team A final score: [  ]
-Team B final score: [  ]
+Jack + Amy:   [  ]
+Kevin + Tony: [  ]
 [ Save Result and Open Next Match ]
+[ End Session ]
 
 All matches:
 1. Finished: 21:18
@@ -301,7 +317,7 @@ Standings after Match 3/9
 ...
 ```
 
-Players in the session see the same screen read-only, without score entry. They open it by tapping a match in `My Matches` or `My History`.
+Players in the session see the same screen read-only, without score entry or `End Session`. They open it by tapping a match in `My Matches` or `My History`.
 
 ### 8.8 Welcome (First Use)
 
@@ -314,7 +330,8 @@ What name does the group know you by?
 Name already used:
 
 ```text
-"Kevin" is already used. Please enter a different name, e.g. "Kevin W".
+"Kevin" is already in the group. If that's you, enter another name for now
+(e.g. "Kevin W") and ask an admin to merge.
 ```
 
 ### 8.9 Players (Administrator)
@@ -350,7 +367,10 @@ The scheduling algorithm must run locally before the schedule is confirmed.
 - A player cannot appear twice in the same match.
 - Player appearances should be balanced according to the supported format.
 - Avoid repeated teammate pairs whenever possible.
+- Six-player format only: no player sits out two matches in a row, no player plays more than three matches in a row, and repeated teammate pairs do not play back to back.
 - Do not show non-playing players in the generated schedule.
+
+The five-player format needs no ordering rule: each player sits out exactly one match, so the players sitting out the first and last matches always play four in a row.
 
 ### 9.2 Five-Player Acceptance Rule
 
@@ -366,6 +386,7 @@ For six selected players, the generated nine-match schedule must satisfy:
 - Every player appears in exactly six matches.
 - Every unordered player pair appears as teammates at least once.
 - Exactly three teammate-pair occurrences are repeats across the full nine-match schedule.
+- No teammate pair appears more than twice.
 
 ## 10. Score Rules
 
@@ -376,6 +397,7 @@ For six selected players, the generated nine-match schedule must satisfy:
 - Scores cannot be equal.
 - `winner = A` when `scoreA > scoreB`; otherwise `winner = B`.
 - An administrator may correct a completed score after confirmation.
+- Team A and Team B are internal names only. The UI always labels scores with the pair's player names.
 
 ### 10.1 Session Standings
 
@@ -439,7 +461,7 @@ Notes:
   "date": "2026-10-08",
   "playerIds": ["player_jack", "player_amy", "player_kevin", "player_tony", "player_wang", "player_zhe"],
   "format": "six_players_one_court_doubles_nine_matches",
-  "status": "draft",
+  "status": "active",
   "currentMatchNumber": 1,
   "createdByOpenId": "openid_admin_1",
   "createdAt": "timestamp",
@@ -450,11 +472,11 @@ Notes:
 Allowed session statuses:
 
 ```text
-draft
 active
 completed
-cancelled
 ```
+
+Sessions are saved only when the schedule is confirmed; drafts exist only on the administrator's screen.
 
 ### 11.4 Matches
 
@@ -510,7 +532,7 @@ The server must:
 1. Validate that the caller OpenID is an administrator.
 2. Validate the score values.
 3. Validate that `expectedVersion` equals the current document version.
-4. Atomically save the result, winner, recorder OpenID, timestamp, and incremented version.
+4. Atomically save the result, winner, recorder OpenID, timestamp, and incremented version, together with the next match becoming `current` or the session becoming `completed`. If any part fails, nothing is changed.
 5. If the version is stale, reject the save and return the latest saved match data.
 
 ### 12.2 Score Correction
@@ -547,7 +569,7 @@ Do not use:
 - Query only fields needed for the current screen where possible.
 - Do not maintain precomputed rankings or per-player statistics in the MVP.
 - Calculate session standings from that session's match records when displayed; do not store them.
-- Calculate wins, losses, and win rate from retrieved match records on the client.
+- History totals (matches, wins, losses, win rate) must cover all of the player's finished matches even though the list is paginated. Calculate them when viewed; do not store them.
 
 ## 14. Private Distribution Plan
 
@@ -559,6 +581,8 @@ The initial version is distributed as a WeChat Mini Program experience build.
 - Share the experience QR code with approved friends.
 - Do not submit for public release in the MVP stage.
 - Experience membership is the MVP access gate (see Section 5.6).
+- Declare nickname collection in the Mini Program privacy guide before release, because the Welcome screen offers the WeChat nickname.
+- Confirm that the account's experience member limit covers the group plus regular guests.
 
 The product must work for a small, fixed group. Public discovery, public registration, and broad distribution are outside MVP scope.
 
@@ -570,7 +594,7 @@ The product must work for a small, fixed group. Public discovery, public registr
 - [ ] Entering a name already used by an active player asks for a different name.
 - [ ] A user cannot choose, claim, or switch to another player.
 - [ ] A returning user automatically sees their own matches after opening the app.
-- [ ] A user cannot view another player's matches or history.
+- [ ] A user cannot view another player's history or any session they do not play in.
 - [ ] Merging a duplicate into a hand-added player gives the app user all matches from both players.
 - [ ] Merging is refused when both players use the app or appear in the same session.
 - [ ] An administrator can promote an app user and remove administrator rights; the last administrator cannot be removed.
@@ -592,7 +616,9 @@ The product must work for a small, fixed group. Public discovery, public registr
 
 - [ ] Selecting exactly six players generates exactly nine matches.
 - [ ] Each player appears exactly six times.
-- [ ] Every pair is teammates at least once.
+- [ ] Every pair is teammates at least once, and no pair more than twice.
+- [ ] No player sits out two matches in a row or plays more than three in a row.
+- [ ] Repeated teammate pairs do not play back to back.
 
 ### Session Flow
 
@@ -601,6 +627,11 @@ The product must work for a small, fixed group. Public discovery, public registr
 - [ ] The app shows the current match and match number.
 - [ ] The app does not display resting players.
 - [ ] The next match is selected from the pre-generated schedule, not dynamically generated.
+- [ ] Nothing is saved before `Confirm and Start`.
+- [ ] Matches are scored strictly in schedule order.
+- [ ] An administrator can end a session early; unplayed matches are removed and finished matches still count.
+- [ ] An active session with no finished matches can be deleted.
+- [ ] While a session is active, Home shows the current match to administrators and the next match to its players.
 
 ### Scores
 
@@ -609,11 +640,15 @@ The product must work for a small, fixed group. Public discovery, public registr
 - [ ] Equal scores and invalid values are rejected.
 - [ ] A saved score determines the match winner.
 - [ ] A stale concurrent save is rejected rather than silently overwriting data.
+- [ ] Score fields are labeled with player names; `Team A` and `Team B` never appear in the UI.
+- [ ] Saving a result and advancing the session succeed or fail together.
 
 ### History
 
-- [ ] A player can view only their own completed matches.
-- [ ] A player can see total matches, wins, losses, and win rate.
+- [ ] `My History` lists only the player's own finished matches.
+- [ ] `My Matches` lists only upcoming and current matches.
+- [ ] A player can see total matches, wins, losses, and win rate covering all finished matches, not only the loaded page.
+- [ ] Win rate is rounded to one decimal place and shows `—` with no matches.
 - [ ] History is ordered newest first and paginated.
 
 ### Standings

@@ -1,0 +1,96 @@
+Feature: Session flow
+  An administrator creates a session, reviews the schedule, starts it,
+  and scores matches in order.
+
+  Background:
+    Given a club "Wed" with admin "Jack"
+    And the club "Wed" has players "Amy, Kevin, Tony, Wang, Zhe"
+    And I am logged in as "Jack"
+
+  Scenario: The admin reviews, regenerates or goes back, and nothing is saved before confirming
+    When I start a new session "Week 1" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And I click "Generate Full Schedule"
+    Then the schedule has 9 matches
+    When I click "Regenerate Schedule"
+    Then the schedule has 9 matches
+    When I click "Back"
+    Then I see "Generate Full Schedule"
+    And club "Wed" has 0 sessions
+    When I click "Generate Full Schedule"
+    And I click "Confirm and Start"
+    Then I see "Current: Match 1/9"
+    And club "Wed" has 1 session
+
+  Scenario: Leaving the review screen discards the draft
+    When I start a new session "Week 1" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And I click "Generate Full Schedule"
+    And I open the sessions page of club "Wed"
+    Then I see "No sessions yet."
+
+  Scenario: An admin adds a new player from the New Session screen
+    When I open the new session page of club "Wed"
+    And I click "+ Add new player"
+    And I fill "New player name" with "Lucy"
+    And I click "Add"
+    Then I see "Selected players: 1 (exactly 5 or 6)"
+    And club "Wed" has 1 player named "Lucy"
+
+  Scenario: Matches are scored strictly in schedule order
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When I open the session "Week 1"
+    Then only the current match has score fields
+    And I see "Current: Match 1/9"
+    When I save the score 21 to 15 for the current match
+    Then I see "Current: Match 2/9"
+    And match 1 shows "21 : 15"
+    And only the current match has score fields
+
+  Scenario: Saving the last match completes the session
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang"
+    And the first 4 matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I save the score 21 to 19 for the current match
+    Then I see "This session is completed."
+    And session "Week 1" is completed
+
+  Scenario: Ending a session early removes unplayed matches and keeps finished ones
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And the first 2 matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I click "End Session"
+    Then I see "End this session? 7 unplayed matches will be removed. Finished matches still count."
+    When I confirm
+    Then I see "This session is completed."
+    And the session shows 2 matches
+    And I see "Standings after Match 2/2"
+
+  Scenario: A session with no finished matches can be deleted instead of ended
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When I open the session "Week 1"
+    Then I do not see a "End Session" button
+    When I click "Delete Session"
+    And I confirm
+    Then I see "No sessions yet."
+
+  Scenario: An admin edits a session's name and date
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang"
+    When I open the session "Week 1"
+    And I click "Edit name and date"
+    And I fill "Session name" with "Week One"
+    And I fill "Date" with "2026-12-01"
+    And I click "Save"
+    Then I see "Week One"
+    And I see "2026-12-01"
+
+  Scenario: Home shows the current match to admins and other members, and the next match to its players
+    Given "Amy" is a member of club "Wed"
+    And "Lily" is a member of club "Wed"
+    And a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When I open the home page of club "Wed"
+    Then I see "Now playing: Week 1 · Match 1/9"
+    When I am logged in as "Amy"
+    And I open the home page of club "Wed"
+    Then the Home card tells "Amy" when they play next in session "Week 1"
+    When I am logged in as "Lily"
+    And I open the home page of club "Wed"
+    Then I see "Now playing: Week 1 · Match 1/9"

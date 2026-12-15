@@ -1,0 +1,101 @@
+import { describe, expect, test } from 'vitest'
+import { normalizeEmail, isValidEmail } from '@/lib/domain/email'
+import { formatDiff, formatWinRate, fromPlayerView, isValidDate, todayIn } from '@/lib/domain/format'
+import { myNextMatch } from '@/lib/domain/homeCard'
+import { nameKey, validateName } from '@/lib/domain/names'
+import { validateScores } from '@/lib/domain/scores'
+import { computeStandings, type ScoredMatch } from '@/lib/domain/standings'
+
+describe('names', () => {
+  test('are trimmed, normalized and compared ignoring case', () => {
+    expect(validateName('  Kevin   W ')).toEqual({ ok: true, name: 'Kevin W', key: 'kevin w' })
+    expect(nameKey('ＫＥＶＩＮ')).toBe('kevin')
+    expect(validateName('   ')).toEqual({ ok: false, error: 'name.required' })
+    expect(validateName('x'.repeat(21))).toEqual({ ok: false, error: 'name.tooLong' })
+    expect(validateName('🏸'.repeat(20)).ok).toBe(true)
+    expect(validateName('张伟').ok).toBe(true)
+  })
+})
+
+describe('scores', () => {
+  test('must be non-negative whole numbers and not equal', () => {
+    expect(validateScores('21', '18')).toEqual({ ok: true, scoreA: 21, scoreB: 18, winner: 'A' })
+    expect(validateScores(15, 21)).toEqual({ ok: true, scoreA: 15, scoreB: 21, winner: 'B' })
+    expect(validateScores('30', '29').ok).toBe(true)
+    expect(validateScores('21', '21')).toEqual({ ok: false, error: 'score.equal' })
+    for (const bad of ['-1', '20.5', '', 'abc', ' ']) expect(validateScores(bad, '21')).toEqual({ ok: false, error: 'score.invalid' })
+  })
+})
+
+describe('standings', () => {
+  const finished = (a: string[], b: string[], scoreA: number, scoreB: number): ScoredMatch => ({
+    status: 'finished',
+    teamA: a,
+    teamB: b,
+    scoreA,
+    scoreB,
+    winner: scoreA > scoreB ? 'A' : 'B',
+  })
+
+  test('rank by wins, then point difference, and equal players share a rank', () => {
+    const rows = computeStandings(
+      ['amy', 'jack', 'kevin', 'tony', 'wang'],
+      [
+        finished(['amy', 'jack'], ['kevin', 'tony'], 21, 10),
+        finished(['amy', 'kevin'], ['jack', 'tony'], 21, 19),
+        { status: 'current', teamA: ['amy', 'tony'], teamB: ['jack', 'kevin'], scoreA: null, scoreB: null, winner: null },
+      ],
+    )
+    const byId = Object.fromEntries(rows.map((r) => [r.playerId, r]))
+    expect(byId.amy).toEqual({ playerId: 'amy', played: 2, wins: 2, losses: 0, diff: 13, rank: 1 })
+    expect(byId.jack.rank).toBe(2)
+    expect(byId.kevin.rank).toBe(3)
+    expect(byId.wang.rank).toBe(4)
+    expect(byId.tony.rank).toBe(5)
+    const tied = computeStandings(['a', 'b', 'c', 'd'], [finished(['a', 'b'], ['c', 'd'], 21, 15)])
+    expect(tied.map((r) => r.rank)).toEqual([1, 1, 3, 3])
+  })
+})
+
+describe('formatting', () => {
+  test('win rate is rounded to one decimal and shows a dash with no matches', () => {
+    expect(formatWinRate(15, 24)).toBe('62.5%')
+    expect(formatWinRate(2, 3)).toBe('66.7%')
+    expect(formatWinRate(0, 4)).toBe('0.0%')
+    expect(formatWinRate(0, 0)).toBe('—')
+    expect(formatDiff(5)).toBe('+5')
+    expect(formatDiff(-3)).toBe('-3')
+    expect(formatDiff(0)).toBe('0')
+  })
+
+  test('a match is shown from the player point of view', () => {
+    const match = { teamA: ['a', 'b'], teamB: ['c', 'd'], scoreA: 18, scoreB: 21, winner: 'B' as const }
+    expect(fromPlayerView(match, 'c')).toEqual({ myTeam: ['c', 'd'], opponents: ['a', 'b'], myScore: 21, opponentScore: 18, won: true })
+    expect(fromPlayerView(match, 'a').won).toBe(false)
+  })
+
+  test('dates and time zones', () => {
+    expect(isValidDate('2026-02-28')).toBe(true)
+    expect(isValidDate('2026-02-30')).toBe(false)
+    expect(isValidDate('2026-2-3')).toBe(false)
+    const lateUtc = Date.UTC(2026, 0, 1, 20, 0, 0)
+    expect(todayIn('Asia/Shanghai', lateUtc)).toBe('2026-01-02')
+    expect(todayIn('America/Los_Angeles', lateUtc)).toBe('2026-01-01')
+  })
+
+  test('emails', () => {
+    expect(normalizeEmail('  Amy@Example.COM ')).toBe('amy@example.com')
+    expect(isValidEmail('amy@example.com')).toBe(true)
+    expect(isValidEmail('amy@example')).toBe(false)
+    expect(isValidEmail('not an email')).toBe(false)
+  })
+})
+
+describe('home card', () => {
+  test('says when the player plays next', () => {
+    expect(myNextMatch(4, [4, 6, 9])).toEqual({ kind: 'playing', matchNumber: 4 })
+    expect(myNextMatch(4, [5, 9])).toEqual({ kind: 'next', matchNumber: 5 })
+    expect(myNextMatch(4, [6, 9])).toEqual({ kind: 'later', matchNumber: 6, matchesAway: 2 })
+    expect(myNextMatch(8, [])).toEqual({ kind: 'done' })
+  })
+})
