@@ -7,6 +7,8 @@
 #
 # Builds the committed code (HEAD) in a clean folder: changes that aren't
 # committed are not shipped, and a running `npm run dev` is left alone.
+# HEAD must have passed CI on main (waits while CI is still running). Needs the
+# GitHub CLI (gh). In an emergency, DEPLOY_WITHOUT_CI=1 skips the check.
 # The previous version stays in /opt/badminton/app.old for a rollback.
 # The database in /var/lib/badminton is kept.
 set -euo pipefail
@@ -20,6 +22,40 @@ COMMIT="$(git -C "$ROOT" rev-parse --short HEAD)"
 if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
   echo "Note: changes that aren't committed are not shipped."
 fi
+
+# Deploys only a commit whose tests passed on main, so two pull requests that
+# pass alone but break together never reach the server.
+check_ci() {
+  if [ "${DEPLOY_WITHOUT_CI:-}" = 1 ]; then
+    echo "Note: CI check skipped (DEPLOY_WITHOUT_CI=1)."
+    return
+  fi
+  if ! command -v gh >/dev/null; then
+    echo "Checking CI needs the GitHub CLI (gh)." >&2
+    exit 1
+  fi
+  local sha run id status conclusion
+  sha="$(git -C "$ROOT" rev-parse HEAD)"
+  run="$(cd "$ROOT" && gh run list --workflow test.yml --branch main --event push --commit "$sha" \
+    --limit 1 --json databaseId,status,conclusion --jq '.[] | "\(.databaseId) \(.status) \(.conclusion)"')"
+  if [ -z "$run" ]; then
+    echo "No CI run on main for $COMMIT. Deploy a commit that is merged and pushed to main." >&2
+    exit 1
+  fi
+  read -r id status conclusion <<<"$run"
+  if [ "$status" != completed ]; then
+    echo "== Wait for CI on main ($COMMIT)"
+    (cd "$ROOT" && gh run watch "$id" --interval 10 >/dev/null) || true
+    conclusion="$(cd "$ROOT" && gh run view "$id" --json conclusion --jq .conclusion)"
+  fi
+  if [ "$conclusion" != success ]; then
+    echo "CI on main did not pass for $COMMIT ($conclusion). Not deploying." >&2
+    echo "See: $(cd "$ROOT" && gh run view "$id" --json url --jq .url)" >&2
+    exit 1
+  fi
+  echo "== CI passed on main for $COMMIT"
+}
+check_ci
 
 echo "== Build commit $COMMIT"
 mkdir "$STAGE/src" "$STAGE/out"
