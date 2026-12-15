@@ -1,0 +1,61 @@
+# Desired Cloudflare and Resend setup for the Badminton Club web app at
+# https://bm.xiti.fyi.
+#
+# Checked and applied from this repo's root:
+#
+#   uv run deploy/infra.py check
+#   uv run deploy/infra.py apply
+#
+# Keys, each chmod 600 and never committed:
+# - Resend: a full-access key in $RESEND_ADMIN_KEY or
+#   ~/.config/xiti/resend-admin-key. It stays on the laptop; the server gets
+#   the send-only key in ~/.config/xiti/resend-key (see deploy/server-env.sh).
+# - Cloudflare: the API token in $CF_API_TOKEN or
+#   ~/.config/xiti/cloudflare-token. It is the same token as the mathwork
+#   demo's and needs:
+#   - Account · Cloudflare Tunnel · Edit
+#   - Account · Turnstile · Edit
+#   - Account · Account Settings · Read
+#   - Zone · Zone · Read and Zone · DNS · Edit (for xiti.fyi)
+# Apply keeps the tunnel's other routes, such as demo.xiti.fyi.
+#
+# There is no Cloudflare Access sign-in in front of the app: it has its own
+# login, and people must be able to open a club's join link directly.
+
+account_id: null # null: use the only account the token can see
+
+zone: xiti.fyi # must already be on this Cloudflare account
+
+tunnel:
+  # The tunnel whose connector runs on vmiss as the cloudflared service. It
+  # also carries demo.xiti.fyi.
+  name: xiti-demo
+  routes:
+    - hostname: bm.xiti.fyi
+      service: http://localhost:8100 # the app listens here on the server
+
+# The domain the login codes are sent from (noreply@bm.xiti.fyi). Apply
+# creates it in Resend, adds the DNS records Resend asks for (SPF, DKIM and
+# the MX record for bounce reports) in Cloudflare, and asks Resend to verify
+# them. bm.xiti.fyi only sends email: it has no mailbox.
+resend:
+  domain: bm.xiti.fyi
+  region: us-east-1 # North Virginia; Resend can't change it later
+  open_tracking: false # the emails are plain text with a code
+  click_tracking: false
+  tls: opportunistic # encrypt when the receiving server can
+
+# Other DNS records.
+dns_records:
+  # Resend recommends a DMARC policy but doesn't list it with the domain's
+  # records. "p=none" only asks receivers to report, not to reject.
+  - type: TXT
+    name: _dmarc.bm.xiti.fyi
+    content: v=DMARC1; p=none;
+
+# The bot check shown before a login code is sent. deploy/server-env.sh copies
+# its keys to the server.
+turnstile:
+  name: Badminton Club
+  domains: [bm.xiti.fyi]
+  mode: managed
