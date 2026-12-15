@@ -843,8 +843,9 @@ currently saved score before it is replaced.
 - The Cloudflare and Resend setup (tunnel route, Turnstile bot check, sending
   domain and its DNS records) is described in `deploy/infra.yaml` and applied
   by a script.
-  New versions are built on a laptop and copied to the server by a script, and
-  the previous version is kept for a rollback.
+- New versions are built on a laptop and copied to the server by a script,
+  and the previous version is kept for a rollback. Only a version that passed
+  the tests on the main branch is deployed.
 
 ### 18.2 Email
 
@@ -951,7 +952,9 @@ npm run dev
 ### 21.3 Continuous Integration
 
 A GitHub Actions workflow runs the type check and `npm test` on Node.js 24 and
-26 for every push and pull request.
+26 once for every pull request, on the pull request merged with the main
+branch, and again for every push to the main branch. The main branch run
+catches pull requests that pass alone but break together.
 
 ## 22. Acceptance Criteria
 

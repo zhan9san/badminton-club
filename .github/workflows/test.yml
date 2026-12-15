@@ -1,7 +1,11 @@
 name: Test
 
+# A pull request runs once, on its branch merged with main. Main runs again after
+# every merge, which catches pull requests that pass alone but break together;
+# deploy/push.sh deploys only commits that passed here.
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
