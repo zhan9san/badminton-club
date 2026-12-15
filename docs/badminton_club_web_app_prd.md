@@ -370,19 +370,42 @@ contains the two pairs of each match.
 
 ### 10.2 Record a Final Score
 
-1. An administrator opens the current match. Matches are scored strictly in
-   schedule order; skipping or reordering matches is not supported.
+1. An administrator opens the current match. Matches are scored in schedule
+   order, except for matches played later (Section 10.3).
 2. The administrator enters the final score for each pair. Each score field is
    labeled with the pair's player names.
 3. The app checks that both values are non-negative whole numbers and are not
    equal.
 4. The administrator taps `Save Result and Open Next Match`.
-5. The result is saved, the match becomes `finished`, and the next pending
-   match becomes `current`.
+5. The result is saved, the match becomes `finished`, and the earliest pending
+   match becomes `current`. This is the next match in the schedule, or a match
+   that was played later.
 6. If no pending match remains, the session becomes `completed`.
 7. Steps 5 and 6 succeed or fail together; if any part fails, nothing changes.
 
-### 10.3 Correct a Score
+### 10.3 Play a Match Later
+
+Sometimes a player in the current match is not ready, for example because
+they are on a phone call. The administrator can start the next match first.
+
+1. An administrator taps `Play Later` on the current match.
+2. The match goes back to `pending` and shows `Moved to later` in the match
+   list. It keeps its number and its players.
+3. The next pending match in the schedule becomes `current`. If no pending
+   match comes after it, the earliest pending match becomes `current`.
+4. As soon as the new current match is scored, the match played later becomes
+   `current` again. If several matches were played later, they are played in
+   schedule order.
+5. `Play Later` is not shown when the current match is the only match left to
+   play.
+6. Only administrators can play a match later. Members' pages, Home and
+   My Matches show the new order.
+
+Playing a match later changes the order of the schedule, so the rest rules in
+Section 12 may not hold for the rest of that session. For example, a player
+may rest twice in a row.
+
+### 10.4 Correct a Score
 
 1. An administrator opens a finished match.
 2. The administrator taps `Edit Result`.
@@ -390,7 +413,7 @@ contains the two pairs of each match.
 4. The app shows a confirmation with the saved scores and the new scores.
 5. After confirmation, the score and the winner are updated.
 
-### 10.4 End a Session Early
+### 10.5 End a Session Early
 
 1. An administrator opens an active session and taps `End Session`.
 2. The app asks for confirmation and shows how many matches are unplayed.
@@ -400,13 +423,13 @@ contains the two pairs of each match.
 5. An active session with no finished matches can instead be deleted after
    confirmation.
 
-### 10.5 Edit a Session's Name and Date
+### 10.6 Edit a Session's Name and Date
 
 An administrator can change a session's name and date at any time from
 `Session Detail`. The schedule, players and scores do not change. History
 shows the new name and date.
 
-### 10.6 View My Matches
+### 10.7 View My Matches
 
 1. A member opens `My Matches`.
 2. The app finds the user's player in the current club.
@@ -415,7 +438,7 @@ shows the new name and date.
 4. Each match shows date, session name, match number, teammate and opposing
    pair.
 
-### 10.7 View My History
+### 10.8 View My History
 
 1. A member opens `My History`.
 2. The app loads only finished matches of the user's player in the current
@@ -538,7 +561,7 @@ Result: Win
 - Active and completed sessions of the club, newest first, 20 per page
 - Open a session
 - Administrators only: `New Session`, end an active session early (see
-  Section 10.4), and delete an active session with no finished matches after
+  Section 10.5), and delete an active session with no finished matches after
   confirmation
 
 ### 11.8 New Session
@@ -574,6 +597,7 @@ Jack + Amy vs Kevin + Tony
 Jack + Amy:   [  ]
 Kevin + Tony: [  ]
 [ Save Result and Open Next Match ]
+[ Play Later ]
 [ End Session ]
 
 All matches:
@@ -593,7 +617,7 @@ Standings after Match 3/9
 ...
 ```
 
-Administrators also see `Edit name and date` (see Section 10.5). Members see
+Administrators also see `Edit name and date` (see Section 10.6). Members see
 the same screen read-only, without score entry, `Edit name and date`,
 `Edit Result` or `End Session`. They open it from `Sessions`, `My Matches` or
 `My History`.
@@ -782,10 +806,12 @@ the administrator saw. The server must:
 2. Check the score values.
 3. Check that the version still matches the saved match.
 4. Save the result, winner, recorder, time and new version together with the
-   next match becoming `current` or the session becoming `completed`. If any
-   part fails, nothing changes.
+   earliest pending match becoming `current` or the session becoming
+   `completed`. If any part fails, nothing changes.
 5. If the version is out of date, reject the save and return the latest saved
    match.
+6. If the match was played later and is no longer `current`, reject the save
+   and show the current match.
 
 ### 17.2 Score Correction
 
@@ -917,8 +943,8 @@ npm run dev
 - Rules that are hard to reach from a browser: the human check, the site-wide
   email limit, the per-network limit, codes and passwords stored only in a
   one-way form, saving a result and opening the next match as one step, the
-  version check, strict match order, administrator-only actions, merging and
-  the last administrator.
+  version check, match order and playing a match later, administrator-only
+  actions, merging and the last administrator.
 - Every English message exists in Chinese with the same placeholders.
 - `npm run test:unit` runs them.
 
@@ -1012,8 +1038,10 @@ A GitHub Actions workflow runs the type check and `npm test` on Node.js 24 and
 - [ ] Nothing is saved before `Confirm and Start`.
 - [ ] The app shows the current match and match number.
 - [ ] The app does not display resting players.
-- [ ] Matches are scored strictly in schedule order from the pre-generated
-  schedule.
+- [ ] Matches are scored in order from the pre-generated schedule.
+- [ ] An administrator can play the current match later; the next match
+  starts, and the match played later comes back right after it.
+- [ ] `Play Later` is not shown for the only match left to play.
 - [ ] An administrator can end a session early; unplayed matches are removed
   and finished matches still count.
 - [ ] An active session with no finished matches can be deleted.

@@ -1,7 +1,7 @@
 import { DataTable } from 'playwright-bdd'
 import type { Page } from '@playwright/test'
 import { formatWinRate } from '../../src/lib/domain/format'
-import { myNextMatch } from '../../src/lib/domain/homeCard'
+import { myNextMatch, playOrder } from '../../src/lib/domain/homeCard'
 import { generateSchedule, type ScheduledMatch } from '../../src/lib/domain/schedule'
 import { all, get } from '../../src/lib/server/db'
 import { confirmSession, saveResult } from '../../src/lib/server/sessions'
@@ -237,6 +237,16 @@ Then('match {int} shows {string}', async ({ world }, n: number, text: string) =>
   await expect(world.page.getByTestId('match-row').nth(n - 1)).toContainText(text)
 })
 
+Then('match {int} of session {string} has no score', async ({ world }, n: number, title: string) => {
+  const row = get<{ score_a: number | null }>(
+    world.ctx().db,
+    'SELECT score_a FROM matches WHERE session_id = ? AND match_number = ?',
+    world.session(title).id,
+    n,
+  )
+  expect(row?.score_a).toBeNull()
+})
+
 Then('the session shows {int} matches', async ({ world }, count: number) => {
   await expect(world.page.getByTestId('match-row')).toHaveCount(count)
 })
@@ -307,7 +317,16 @@ Then(
       session.id,
       playerId,
     )
-    const next = myNextMatch(1, rows.filter((r) => r.status !== 'finished').map((r) => r.match_number))
+    const unplayed = all<{ match_number: number }>(
+      world.ctx().db,
+      `SELECT match_number FROM matches WHERE session_id = ? AND status <> 'finished'`,
+      session.id,
+    ).map((r) => r.match_number)
+    const current = currentMatch(world, title)!.match_number
+    const next = myNextMatch(
+      playOrder(current, unplayed),
+      rows.filter((r) => r.status !== 'finished').map((r) => r.match_number),
+    )
     const total = 9
     const text =
       next.kind === 'playing'

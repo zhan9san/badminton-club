@@ -50,7 +50,9 @@ export function MatchItem({
             <p className="text-sm text-slate-500">{t('common.vs')}</p>
             <p className="font-medium">{theirs}</p>
             <p className="mt-1 text-sm">
-              {t('match.status', { status: t(match.status === 'current' ? 'status.current' : 'status.pending') })}
+              {t('match.status', {
+                status: t(match.status === 'current' ? 'status.current' : match.later ? 'status.later' : 'status.pending'),
+              })}
             </p>
           </>
         )}

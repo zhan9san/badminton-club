@@ -10,6 +10,7 @@ import {
   deleteSession,
   endSession,
   myHistory,
+  postponeMatch,
   saveResult,
   sessionDetail,
 } from '@/lib/server/sessions'
@@ -63,7 +64,7 @@ describe('sessions', () => {
     expect(code(() => confirmSession(ctx, club.admin.accountId, club.clubId, input))).toBe('session.invalidSchedule')
   })
 
-  test('matches are scored strictly in order', () => {
+  test('only the current match can be scored', () => {
     const ctx = testCtx()
     const { admin, sessionId } = setup(ctx)
     const third = match(ctx, sessionId, 3)
@@ -166,5 +167,86 @@ describe('sessions', () => {
     const second = myHistory(ctx, club.admin.accountId, club.clubId, first.nextOffset)
     expect(second.matches).toHaveLength(4)
     expect(second.hasMore).toBe(false)
+  })
+})
+
+describe('play later', () => {
+  function score(ctx: Ctx, accountId: string, sessionId: string, n: number) {
+    const m = match(ctx, sessionId, n)
+    saveResult(ctx, accountId, { matchId: m.id, scoreA: 21, scoreB: 10, expectedVersion: m.version })
+  }
+  function later(ctx: Ctx, accountId: string, sessionId: string, n: number) {
+    return postponeMatch(ctx, accountId, { matchId: match(ctx, sessionId, n).id })
+  }
+  function current(ctx: Ctx, sessionId: string): number {
+    const row = get<{ n: number }>(ctx.db, `SELECT match_number AS n FROM matches WHERE session_id = ? AND status = 'current'`, sessionId)
+    const session = get<{ n: number }>(ctx.db, 'SELECT current_match_number AS n FROM sessions WHERE id = ?', sessionId)
+    expect(session?.n).toBe(row?.n)
+    return row!.n
+  }
+
+  test('the next match starts, and the moved match is played right after it', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    expect(later(ctx, admin.accountId, sessionId, 1)).toMatchObject({ matchNumber: 1, nextMatchNumber: 2 })
+    expect(current(ctx, sessionId)).toBe(2)
+    const views = sessionDetail(ctx, admin.accountId, sessionId).matches
+    expect(views.filter((m) => m.later).map((m) => m.number)).toEqual([1])
+    score(ctx, admin.accountId, sessionId, 2)
+    expect(current(ctx, sessionId)).toBe(1)
+    // A page opened before the move can score it once it is current again.
+    expect(saveResult(ctx, admin.accountId, { matchId: match(ctx, sessionId, 1).id, scoreA: 21, scoreB: 10, expectedVersion: 0 })).toBeTruthy()
+    expect(current(ctx, sessionId)).toBe(3)
+    expect(sessionDetail(ctx, admin.accountId, sessionId).matches.some((m) => m.later)).toBe(false)
+  })
+
+  test('moving two matches later in a row plays both after the next one, in order', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    later(ctx, admin.accountId, sessionId, 1)
+    later(ctx, admin.accountId, sessionId, 2)
+    expect(current(ctx, sessionId)).toBe(3)
+    score(ctx, admin.accountId, sessionId, 3)
+    expect(current(ctx, sessionId)).toBe(1)
+    score(ctx, admin.accountId, sessionId, 1)
+    expect(current(ctx, sessionId)).toBe(2)
+  })
+
+  test('after the last match in the schedule, the earliest unplayed match comes next', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    for (let n = 1; n <= 7; n++) score(ctx, admin.accountId, sessionId, n)
+    later(ctx, admin.accountId, sessionId, 8)
+    expect(current(ctx, sessionId)).toBe(9)
+    later(ctx, admin.accountId, sessionId, 9)
+    expect(current(ctx, sessionId)).toBe(8)
+  })
+
+  test('the only match left to play cannot be moved to later', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    for (let n = 1; n <= 8; n++) score(ctx, admin.accountId, sessionId, n)
+    expect(code(() => later(ctx, admin.accountId, sessionId, 9))).toBe('match.lastUnplayed')
+    expect(current(ctx, sessionId)).toBe(9)
+  })
+
+  test('only admins can play a match later', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const lily = makeMember(ctx, club, 'Lily')
+    expect(code(() => later(ctx, lily.viewer.accountId, club.sessionId, 1))).toBe('auth.adminOnly')
+    expect(current(ctx, club.sessionId)).toBe(1)
+  })
+
+  test('a page that still shows the moved match as current can neither score nor move it', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    const first = match(ctx, sessionId, 1)
+    later(ctx, admin.accountId, sessionId, 1)
+    expect(
+      code(() => saveResult(ctx, admin.accountId, { matchId: first.id, scoreA: 21, scoreB: 10, expectedVersion: first.version })),
+    ).toBe('match.notCurrent')
+    expect(code(() => later(ctx, admin.accountId, sessionId, 1))).toBe('match.notCurrent')
+    expect(current(ctx, sessionId)).toBe(2)
   })
 })

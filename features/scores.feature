@@ -86,3 +86,13 @@ Feature: Scores and standings
     And on the other browser "Amy" saves the score 10 to 21 for the current match
     Then the other browser shows "Someone else saved this match first."
     And match 1 of session "Week 1" is saved as 21:15
+
+  Scenario: A second admin's page cannot score a match that was moved to later
+    Given "Amy" is an admin of club "Wed"
+    And "Amy" has the session "Week 1" open on another browser
+    When I open the session "Week 1"
+    And I click "Play Later"
+    And on the other browser "Amy" saves the score 10 to 21 for the current match
+    Then the other browser shows "This is no longer the current match."
+    And the other browser shows "Current: Match 2/5"
+    And match 1 of session "Week 1" has no score

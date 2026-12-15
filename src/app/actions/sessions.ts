@@ -11,6 +11,7 @@ import {
   editSession,
   endSession,
   myHistory,
+  postponeMatch,
   saveResult,
 } from '@/lib/server/sessions'
 import { act, getCtx, getT, requireViewer, type ActionState } from '@/lib/server/web'
@@ -58,6 +59,18 @@ export async function saveResultAction(_: ActionState | null, form: FormData): P
     return { ok: t('common.saved') }
   })
   // Refresh even when the save was stale, so the latest saved result is shown.
+  refresh()
+  return state
+}
+
+export async function playLaterAction(_: ActionState | null, form: FormData): Promise<ActionState> {
+  const state = await act(async () => {
+    const viewer = await requireViewer()
+    const moved = postponeMatch(await getCtx(), viewer.accountId, { matchId: field(form, 'matchId') })
+    const { t } = await getT()
+    return { ok: t('session.movedLater', { n: moved.matchNumber, next: moved.nextMatchNumber }) }
+  })
+  // Refresh even when it failed, so a page that was out of date shows the current match.
   refresh()
   return state
 }

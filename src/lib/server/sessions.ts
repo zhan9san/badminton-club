@@ -1,5 +1,5 @@
 import { isValidDate } from '@/lib/domain/format'
-import { myNextMatch, type MyNext } from '@/lib/domain/homeCard'
+import { myNextMatch, playOrder, type MyNext } from '@/lib/domain/homeCard'
 import { MAX_TITLE_LENGTH, validateName } from '@/lib/domain/names'
 import { validateSchedule, formatFor, type ScheduledMatch } from '@/lib/domain/schedule'
 import { validateScores, type Side } from '@/lib/domain/scores'
@@ -59,10 +59,12 @@ export interface MatchView {
   scoreB: number | null
   winner: Side | null
   status: MatchRow['status']
+  /** Not played yet and moved to later: it comes right after the current match. */
+  later: boolean
   version: number
 }
 
-function toView(row: MatchRow, matchCount: number): MatchView {
+function toView(row: MatchRow, matchCount: number, currentMatchNumber: number | null = null): MatchView {
   return {
     id: row.id,
     sessionId: row.session_id,
@@ -76,6 +78,7 @@ function toView(row: MatchRow, matchCount: number): MatchView {
     scoreB: row.score_b,
     winner: row.winner,
     status: row.status,
+    later: row.status === 'pending' && currentMatchNumber !== null && row.match_number < currentMatchNumber,
     version: row.version,
   }
 }
@@ -203,7 +206,13 @@ function staleError(ctx: Ctx, match: MatchRow): AppError {
   return new AppError('match.stale', {}, toView(match, matchCountOf(ctx, match.session_id)))
 }
 
-// Saves the current match's final score and opens the next match, all or nothing.
+// A page that still shows a match as current after it was moved to later.
+function notCurrentError(): AppError {
+  return new AppError('match.notCurrent', {}, {})
+}
+
+// Saves the current match's final score and opens the next match, all or nothing. The next
+// match is the earliest unplayed one, so a match moved to later is played right after this one.
 export function saveResult(
   ctx: Ctx,
   accountId: string,
@@ -212,8 +221,9 @@ export function saveResult(
   const scores = validateScores(input.scoreA, input.scoreB)
   return tx(ctx.db, () => {
     const match = loadMatchForAdmin(ctx, accountId, input.matchId)
+    if (match.status === 'pending') throw notCurrentError()
     if (match.version !== input.expectedVersion) throw staleError(ctx, match)
-    if (match.status !== 'current') throw new AppError('match.notCurrent')
+    if (match.status !== 'current') throw notCurrentError()
     if (!scores.ok) throw new AppError(scores.error)
     run(
       ctx.db,
@@ -250,6 +260,34 @@ export function saveResult(
       )
     }
     return { sessionId: match.session_id, completed: !next }
+  })
+}
+
+// Plays the current match later, for example while one of its players is on a call. The next
+// unplayed match becomes current (after the last one, the earliest unplayed). The moved match
+// comes back as soon as the new current match is scored.
+export function postponeMatch(ctx: Ctx, accountId: string, input: { matchId: string }) {
+  return tx(ctx.db, () => {
+    const match = loadMatchForAdmin(ctx, accountId, input.matchId)
+    if (match.status !== 'current') throw notCurrentError()
+    const next = get<{ id: string; match_number: number }>(
+      ctx.db,
+      `SELECT id, match_number FROM matches WHERE session_id = ? AND status = 'pending'
+       ORDER BY match_number > ? DESC, match_number LIMIT 1`,
+      match.session_id,
+      match.match_number,
+    )
+    if (!next) throw new AppError('match.lastUnplayed')
+    run(ctx.db, `UPDATE matches SET status = 'pending', updated_at = ? WHERE id = ?`, ctx.now, match.id)
+    run(ctx.db, `UPDATE matches SET status = 'current', updated_at = ? WHERE id = ?`, ctx.now, next.id)
+    run(
+      ctx.db,
+      'UPDATE sessions SET current_match_number = ?, updated_at = ? WHERE id = ?',
+      next.match_number,
+      ctx.now,
+      match.session_id,
+    )
+    return { sessionId: match.session_id, matchNumber: match.match_number, nextMatchNumber: next.match_number }
   })
 }
 
@@ -385,7 +423,7 @@ export function sessionDetail(ctx: Ctx, accountId: string, sessionId: string): S
     sessionId,
   ).map((r) => r.player_id)
   const rows = all<MatchRow>(ctx.db, 'SELECT * FROM matches WHERE session_id = ? ORDER BY match_number', sessionId)
-  const matches = rows.map((row) => toView(row, rows.length))
+  const matches = rows.map((row) => toView(row, rows.length, session.current_match_number))
   const finished = matches.filter((m) => m.status === 'finished')
   return {
     session: {
@@ -410,15 +448,21 @@ export function sessionDetail(ctx: Ctx, accountId: string, sessionId: string): S
 
 export function myMatches(ctx: Ctx, accountId: string, clubId: string) {
   const { me } = requireMember(ctx, accountId, clubId)
-  const rows = all<MatchRow & { match_count: number }>(
+  // In the order they will be played: the current match first, then the others by number.
+  const rows = all<MatchRow & { match_count: number; current_match_number: number | null }>(
     ctx.db,
-    `SELECT m.*, (SELECT COUNT(*) FROM matches x WHERE x.session_id = m.session_id) AS match_count
+    `SELECT m.*, s.current_match_number,
+       (SELECT COUNT(*) FROM matches x WHERE x.session_id = m.session_id) AS match_count
      FROM match_players mp JOIN matches m ON m.id = mp.match_id JOIN sessions s ON s.id = m.session_id
      WHERE mp.player_id = ? AND m.status IN ('pending', 'current')
-     ORDER BY m.match_date, s.created_at, m.match_number`,
+     ORDER BY m.match_date, s.created_at, m.status = 'current' DESC, m.match_number`,
     me.id,
   )
-  return { myPlayerId: me.id, names: playerNames(ctx, clubId), matches: rows.map((r) => toView(r, r.match_count)) }
+  return {
+    myPlayerId: me.id,
+    names: playerNames(ctx, clubId),
+    matches: rows.map((r) => toView(r, r.match_count, r.current_match_number)),
+  }
 }
 
 export function myHistory(ctx: Ctx, accountId: string, clubId: string, offset = 0) {
@@ -468,6 +512,11 @@ export function clubHome(ctx: Ctx, accountId: string, clubId: string) {
     clubId,
   )
   const cards: HomeCard[] = active.map((session) => {
+    const unplayed = all<{ match_number: number }>(
+      ctx.db,
+      `SELECT match_number FROM matches WHERE session_id = ? AND status <> 'finished'`,
+      session.id,
+    ).map((r) => r.match_number)
     const mine = all<{ match_number: number }>(
       ctx.db,
       `SELECT m.match_number FROM match_players mp JOIN matches m ON m.id = mp.match_id
@@ -487,7 +536,7 @@ export function clubHome(ctx: Ctx, accountId: string, clubId: string) {
       title: session.title,
       currentMatchNumber: current,
       matchCount: session.match_count,
-      mine: inSession ? myNextMatch(current, mine) : null,
+      mine: inSession ? myNextMatch(playOrder(current, unplayed), mine) : null,
     }
   })
   return {

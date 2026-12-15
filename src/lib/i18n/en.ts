@@ -85,6 +85,7 @@ export const en = {
   'status.pending': 'Upcoming',
   'status.current': 'Current',
   'status.finished': 'Finished',
+  'status.later': 'Moved to later',
 
   'history.title': 'My History',
   'history.total': 'Matches',
@@ -127,6 +128,9 @@ export const en = {
 
   'session.current': 'Current: Match {n}/{total}',
   'session.saveResult': 'Save Result and Open Next Match',
+  'session.playLater': 'Play Later',
+  'session.playLaterHint': 'Someone not ready? Start the next match now. This one is played as soon as that one ends.',
+  'session.movedLater': 'Match {n} moved to later. It will be played after match {next}.',
   'session.end': 'End Session',
   'session.endConfirm': 'End this session? {count} unplayed matches will be removed. Finished matches still count.',
   'session.delete': 'Delete Session',
@@ -298,7 +302,8 @@ export const en = {
   'session.hasFinished': 'A session with finished matches cannot be deleted. End it instead.',
   'match.notFound': 'This match does not exist.',
   'match.stale': 'Someone else saved this match first. The latest saved result is now shown.',
-  'match.notCurrent': 'Matches are scored in order. This match is not the current match.',
+  'match.notCurrent': 'This is no longer the current match. The page now shows the current one.',
+  'match.lastUnplayed': "This is the only match left to play, so it can't be moved to later.",
   'match.notFinished': 'Only finished matches can be corrected.',
   'score.invalid': 'Scores must be whole numbers of 0 or more.',
   'score.equal': 'Scores cannot be equal.',
