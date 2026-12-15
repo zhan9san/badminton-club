@@ -39,12 +39,12 @@ Feature: Session flow
   Scenario: Matches are scored in schedule order
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
     When I open the session "Week 1"
-    Then only the current match has score fields
+    Then only the current match has score wheels
     And I see "Current: Match 1/9"
     When I save the score 21 to 15 for the current match
     Then I see "Current: Match 2/9"
     And match 1 shows "21 : 15"
-    And only the current match has score fields
+    And only the current match has score wheels
 
   Scenario: An admin plays the current match later, and it is played right after the next one
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"

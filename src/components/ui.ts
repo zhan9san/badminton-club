@@ -10,8 +10,6 @@ export const ui = {
   row: 'flex items-center justify-between gap-3 px-4 py-3',
   label: 'mb-1 block text-sm font-medium text-slate-700',
   input: `${field} w-full`,
-  // An input with its own width, e.g. a score field next to its label.
-  inputFixed: field,
   button:
     'inline-flex min-h-11 items-center justify-center rounded-lg px-4 py-2.5 text-base font-medium transition disabled:cursor-not-allowed disabled:opacity-50',
   primary: 'bg-emerald-600 text-white hover:bg-emerald-700',

@@ -1,10 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { correctResultAction, playLaterAction, saveResultAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { useT } from '@/components/I18nProvider'
+import { ScoreWheel } from '@/components/ScoreWheel'
 import { cx, ui } from '@/components/ui'
+
+// Both wheels start here: a usual result needs only the losing pair's wheel moved, and
+// forgetting both is caught because equal scores are refused.
+const START = 21
+// Games to 21 end by 30 at the latest; shorter games fit too.
+const MAX = 30
 
 export interface ScoreTarget {
   id: string
@@ -15,7 +22,8 @@ export interface ScoreTarget {
   scoreB: number | null
 }
 
-function ScoreInputs({
+// One scroll wheel per pair, side by side, each under its players' names.
+function ScoreWheels({
   match,
   a,
   b,
@@ -23,36 +31,30 @@ function ScoreInputs({
   setB,
 }: {
   match: ScoreTarget
-  a: string
-  b: string
-  setA: (v: string) => void
-  setB: (v: string) => void
+  a: number
+  b: number
+  setA: (v: number) => void
+  setB: (v: number) => void
 }) {
+  const id = useId()
+  // An older score above 30 still shows when it is corrected.
+  const max = Math.max(MAX, match.scoreA ?? 0, match.scoreB ?? 0)
   return (
-    <div className="space-y-3">
+    <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-x-3 gap-y-1">
       <input type="hidden" name="matchId" value={match.id} />
       <input type="hidden" name="version" value={match.version} />
-      {(
-        [
-          ['scoreA', match.labelA, a, setA],
-          ['scoreB', match.labelB, b, setB],
-        ] as const
-      ).map(([name, label, value, set]) => (
-        <div key={name} className="flex items-center justify-between gap-3">
-          <label htmlFor={`${match.id}-${name}`} className="min-w-0 flex-1 truncate font-medium">
-            {label}
-          </label>
-          <input
-            id={`${match.id}-${name}`}
-            name={name}
-            inputMode="numeric"
-            autoComplete="off"
-            value={value}
-            onChange={(e) => set(e.target.value)}
-            className={cx(ui.inputFixed, 'w-24 shrink-0 text-center text-lg tabular-nums')}
-          />
-        </div>
-      ))}
+      <p id={`${id}-a`} className="text-center font-medium break-words">
+        {match.labelA}
+      </p>
+      <span />
+      <p id={`${id}-b`} className="text-center font-medium break-words">
+        {match.labelB}
+      </p>
+      <ScoreWheel name="scoreA" labelId={`${id}-a`} value={a} max={max} onChange={setA} />
+      <span aria-hidden className="self-center text-2xl font-semibold text-slate-400">
+        :
+      </span>
+      <ScoreWheel name="scoreB" labelId={`${id}-b`} value={b} max={max} onChange={setB} />
     </div>
   )
 }
@@ -112,8 +114,8 @@ function CurrentScoreForm({
   onStale: (message: string | null) => void
   label: string
 }) {
-  const [a, setA] = useState('')
-  const [b, setB] = useState('')
+  const [a, setA] = useState(START)
+  const [b, setB] = useState(START)
   return (
     <ActionForm
       action={saveResultAction}
@@ -127,7 +129,7 @@ function CurrentScoreForm({
       }}
       className="space-y-3"
     >
-      <ScoreInputs match={match} a={a} b={b} setA={setA} setB={setB} />
+      <ScoreWheels match={match} a={a} b={b} setA={setA} setB={setB} />
       <SubmitButton className="w-full">{label}</SubmitButton>
     </ActionForm>
   )
@@ -136,8 +138,8 @@ function CurrentScoreForm({
 export function CorrectScore({ match }: { match: ScoreTarget }) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
-  const [a, setA] = useState(String(match.scoreA ?? ''))
-  const [b, setB] = useState(String(match.scoreB ?? ''))
+  const [a, setA] = useState(match.scoreA ?? START)
+  const [b, setB] = useState(match.scoreB ?? START)
   if (!open) {
     return (
       <button type="button" className={cx(ui.link, 'text-sm')} onClick={() => setOpen(true)}>
@@ -157,7 +159,7 @@ export function CorrectScore({ match }: { match: ScoreTarget }) {
         if (!state.error) setOpen(false)
       }}
     >
-      <ScoreInputs match={match} a={a} b={b} setA={setA} setB={setB} />
+      <ScoreWheels match={match} a={a} b={b} setA={setA} setB={setB} />
       <div className="flex gap-2">
         <button type="button" className={cx(ui.button, ui.secondary)} onClick={() => setOpen(false)}>
           {t('common.cancel')}

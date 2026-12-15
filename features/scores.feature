@@ -14,25 +14,38 @@ Feature: Scores and standings
       | Amy + Kevin  | Tony + Wang  |
     And I am logged in as "Jack"
 
-  Scenario: Score fields are labeled with the players' names, never Team A or Team B
+  Scenario: Score wheels are labeled with the players' names, never Team A or Team B
     When I open the session "Week 1"
-    Then I see a score field labeled "Jack + Amy"
-    And I see a score field labeled "Kevin + Tony"
+    Then I see a score wheel labeled "Jack + Amy"
+    And I see a score wheel labeled "Kevin + Tony"
     And I do not see "Team A"
     And I do not see "Team B"
 
-  Scenario Outline: Invalid scores are rejected
+  Scenario: An admin swipes the losing pair's wheel and saves, with no keyboard
     When I open the session "Week 1"
-    And I enter the scores "<first>" and "<second>" for the current match
-    Then I see the error "<error>"
+    Then the score wheels show 21 and 21
+    When I swipe the score wheel of "Kevin + Tony" down 6 rows
+    Then the score wheels show 21 and 15
+    When I click "Save Result and Open Next Match"
+    Then match 1 shows "21 : 15"
+
+  Scenario: Tapping a number and saving straight away saves that number
+    When I open the session "Week 1"
+    And I tap 19 on the score wheel of "Kevin + Tony"
+    And I click "Save Result and Open Next Match"
+    Then match 1 of session "Week 1" is saved as 21:19
+
+  Scenario: Saving the wheels unchanged is refused, because equal scores are not allowed
+    When I open the session "Week 1"
+    And I click "Save Result and Open Next Match"
+    Then I see the error "Scores cannot be equal."
     And I see "Current: Match 1/5"
 
-    Examples:
-      | first | second | error                                       |
-      | 21    | 21     | Scores cannot be equal.                     |
-      | -1    | 21     | Scores must be whole numbers of 0 or more.  |
-      | 20.5  | 21     | Scores must be whole numbers of 0 or more.  |
-      |       | 21     | Scores must be whole numbers of 0 or more.  |
+  Scenario: The wheels also work with the arrow keys
+    When I open the session "Week 1"
+    And I press "ArrowDown" on the score wheel of "Jack + Amy"
+    And I press "PageUp" on the score wheel of "Kevin + Tony"
+    Then the score wheels show 22 and 16
 
   Scenario: A saved score decides the winner and the standings rank by wins, then point difference
     When I open the session "Week 1"
