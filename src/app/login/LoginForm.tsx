@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { passwordLoginAction, sendLoginCodeAction } from '@/app/actions/auth'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
+import { HumanCheck } from '@/components/HumanCheck'
 import { useT } from '@/components/I18nProvider'
 import { ui } from '@/components/ui'
 
@@ -36,7 +37,7 @@ export function LoginForm({ next, siteKey }: { next: string; siteKey: string | n
         <ActionForm action={sendLoginCodeAction} className="space-y-4">
           <input type="hidden" name="next" value={next} />
           {emailField}
-          {siteKey && <div className="cf-turnstile" data-sitekey={siteKey} />}
+          {siteKey && <HumanCheck siteKey={siteKey} />}
           <SubmitButton className="w-full">{t('login.sendCode')}</SubmitButton>
         </ActionForm>
       ) : (
