@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { correctResultAction, saveResultAction } from '@/app/actions/sessions'
+import { correctResultAction, playLaterAction, saveResultAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { useT } from '@/components/I18nProvider'
 import { cx, ui } from '@/components/ui'
@@ -57,19 +57,48 @@ function ScoreInputs({
   )
 }
 
-// Score entry for the current match. Stays mounted while the page refreshes, so a
-// "someone else saved first" notice survives the refresh that shows the latest result.
-export function ScorePanel({ match }: { match: ScoreTarget | null }) {
+interface Notice {
+  kind: 'ok' | 'error'
+  text: string
+}
+
+// Score entry for the current match, and Play Later. Stays mounted while the page refreshes,
+// so a notice such as "someone else saved first" survives the refresh that shows the latest state.
+export function ScorePanel({ match, canPlayLater }: { match: ScoreTarget | null; canPlayLater: boolean }) {
   const { t } = useT()
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   return (
     <div>
       {notice && (
-        <p role="alert" className={cx(ui.error, 'mb-3')}>
-          {notice}
+        <p role={notice.kind === 'error' ? 'alert' : 'status'} className={cx(notice.kind === 'error' ? ui.error : ui.ok, 'mb-3')}>
+          {notice.text}
         </p>
       )}
-      {match && <CurrentScoreForm key={match.id} match={match} onStale={setNotice} label={t('session.saveResult')} />}
+      {match && (
+        <CurrentScoreForm
+          key={match.id}
+          match={match}
+          onStale={(text) => setNotice(text ? { kind: 'error', text } : null)}
+          label={t('session.saveResult')}
+        />
+      )}
+      {match && canPlayLater && (
+        <ActionForm
+          key={`later-${match.id}`}
+          action={playLaterAction}
+          className="mt-3"
+          onDone={(state) => {
+            setNotice(state.error ? { kind: 'error', text: state.error } : state.ok ? { kind: 'ok', text: state.ok } : null)
+            return true
+          }}
+        >
+          <input type="hidden" name="matchId" value={match.id} />
+          <SubmitButton kind="secondary" className="w-full">
+            {t('session.playLater')}
+          </SubmitButton>
+          <p className={cx(ui.muted, 'mt-1')}>{t('session.playLaterHint')}</p>
+        </ActionForm>
+      )}
     </div>
   )
 }

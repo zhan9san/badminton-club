@@ -87,6 +87,7 @@ export const zh: Record<keyof typeof en, string> = {
   'status.pending': '未开始',
   'status.current': '进行中',
   'status.finished': '已结束',
+  'status.later': '已推后',
 
   'history.title': '我的战绩',
   'history.total': '比赛',
@@ -129,6 +130,9 @@ export const zh: Record<keyof typeof en, string> = {
 
   'session.current': '当前：第 {n}/{total} 场',
   'session.saveResult': '保存比分并开始下一场',
+  'session.playLater': '稍后再打',
+  'session.playLaterHint': '有人还没准备好？先打下一场，这场在下一场结束后马上进行。',
+  'session.movedLater': '第 {n} 场已推后，将在第 {next} 场之后进行。',
   'session.end': '结束活动',
   'session.endConfirm': '确定结束活动吗？将删除 {count} 场未进行的比赛，已结束的比赛仍计入成绩。',
   'session.delete': '删除活动',
@@ -300,7 +304,8 @@ export const zh: Record<keyof typeof en, string> = {
   'session.hasFinished': '有已结束比赛的活动不能删除，请改为结束活动。',
   'match.notFound': '这场比赛不存在。',
   'match.stale': '其他管理员已先保存了这场比赛，现在显示的是最新保存的结果。',
-  'match.notCurrent': '比赛需按顺序录入比分，这场比赛不是当前比赛。',
+  'match.notCurrent': '这场比赛已不是当前比赛，页面已显示当前比赛。',
+  'match.lastUnplayed': '这是最后一场未打的比赛，不能推后。',
   'match.notFinished': '只能修改已结束比赛的比分。',
   'score.invalid': '比分必须是大于或等于 0 的整数。',
   'score.equal': '比分不能相同。',

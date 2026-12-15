@@ -30,7 +30,7 @@ export default async function SessionPage({ params }: { params: Promise<{ clubId
     scoreA: m.scoreA,
     scoreB: m.scoreB,
   })
-  const statusText = (m: MatchView) => t(`status.${m.status}`)
+  const statusText = (m: MatchView) => t(m.later ? 'status.later' : `status.${m.status}`)
 
   return (
     <main className={ui.page}>
@@ -53,7 +53,7 @@ export default async function SessionPage({ params }: { params: Promise<{ clubId
         )}
         {isAdmin && (
           <div className="mt-4">
-            <ScorePanel match={current ? target(current) : null} />
+            <ScorePanel match={current ? target(current) : null} canPlayLater={active && unplayed > 1} />
           </div>
         )}
         {isAdmin && active && finished > 0 && (

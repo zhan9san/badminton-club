@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { normalizeEmail, isValidEmail } from '@/lib/domain/email'
 import { formatDiff, formatWinRate, fromPlayerView, isValidDate, todayIn } from '@/lib/domain/format'
-import { myNextMatch } from '@/lib/domain/homeCard'
+import { myNextMatch, playOrder } from '@/lib/domain/homeCard'
 import { nameKey, validateName } from '@/lib/domain/names'
 import { validateScores } from '@/lib/domain/scores'
 import { computeStandings, type ScoredMatch } from '@/lib/domain/standings'
@@ -93,9 +93,18 @@ describe('formatting', () => {
 
 describe('home card', () => {
   test('says when the player plays next', () => {
-    expect(myNextMatch(4, [4, 6, 9])).toEqual({ kind: 'playing', matchNumber: 4 })
-    expect(myNextMatch(4, [5, 9])).toEqual({ kind: 'next', matchNumber: 5 })
-    expect(myNextMatch(4, [6, 9])).toEqual({ kind: 'later', matchNumber: 6, matchesAway: 2 })
-    expect(myNextMatch(8, [])).toEqual({ kind: 'done' })
+    const order = playOrder(4, [4, 5, 6, 7, 8, 9])
+    expect(myNextMatch(order, [4, 6, 9])).toEqual({ kind: 'playing', matchNumber: 4 })
+    expect(myNextMatch(order, [5, 9])).toEqual({ kind: 'next', matchNumber: 5 })
+    expect(myNextMatch(order, [6, 9])).toEqual({ kind: 'later', matchNumber: 6, matchesAway: 2 })
+    expect(myNextMatch(playOrder(8, [8]), [])).toEqual({ kind: 'done' })
+  })
+
+  test('a match moved to later is played right after the current match', () => {
+    // Match 4 was moved to later while 5 is on court.
+    const order = playOrder(5, [4, 5, 6, 9])
+    expect(order).toEqual([5, 4, 6, 9])
+    expect(myNextMatch(order, [4, 9])).toEqual({ kind: 'next', matchNumber: 4 })
+    expect(myNextMatch(order, [9])).toEqual({ kind: 'later', matchNumber: 9, matchesAway: 3 })
   })
 })

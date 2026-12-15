@@ -1,6 +1,7 @@
 Feature: Session flow
   An administrator creates a session, reviews the schedule, starts it,
-  and scores matches in order.
+  and scores matches in order. A match whose players aren't ready can be
+  played later.
 
   Background:
     Given a club "Wed" with admin "Jack"
@@ -35,7 +36,7 @@ Feature: Session flow
     Then I see "Selected players: 1 (exactly 5 or 6)"
     And club "Wed" has 1 player named "Lucy"
 
-  Scenario: Matches are scored strictly in schedule order
+  Scenario: Matches are scored in schedule order
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
     When I open the session "Week 1"
     Then only the current match has score fields
@@ -44,6 +45,40 @@ Feature: Session flow
     Then I see "Current: Match 2/9"
     And match 1 shows "21 : 15"
     And only the current match has score fields
+
+  Scenario: An admin plays the current match later, and it is played right after the next one
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When I open the session "Week 1"
+    And I click "Play Later"
+    Then I see "Match 1 moved to later. It will be played after match 2."
+    And I see "Current: Match 2/9"
+    And match 1 shows "Moved to later"
+    When I save the score 21 to 15 for the current match
+    Then I see "Current: Match 1/9"
+    When I save the score 21 to 17 for the current match
+    Then I see "Current: Match 3/9"
+    And match 1 shows "21 : 17"
+
+  Scenario: The last match left to play cannot be played later
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang"
+    And the first 4 matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    Then I do not see a "Play Later" button
+
+  Scenario: Home tells a player whose match was moved to later that they are up next
+    Given "Amy" is a member of club "Wed"
+    And a five-player session "Week 1" in club "Wed" with this schedule:
+      | pair 1     | pair 2     |
+      | Amy+Wang   | Kevin+Tony |
+      | Kevin+Jack | Tony+Wang  |
+      | Tony+Amy   | Wang+Jack  |
+      | Wang+Kevin | Jack+Amy   |
+      | Jack+Tony  | Amy+Kevin  |
+    When I open the session "Week 1"
+    And I click "Play Later"
+    And I am logged in as "Amy"
+    And I open the home page of club "Wed"
+    Then I see "You're up next · Match 1/5"
 
   Scenario: Saving the last match completes the session
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang"
