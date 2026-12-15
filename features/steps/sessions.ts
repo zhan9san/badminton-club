@@ -1,5 +1,5 @@
 import { DataTable } from 'playwright-bdd'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { formatWinRate } from '../../src/lib/domain/format'
 import { myNextMatch, playOrder } from '../../src/lib/domain/homeCard'
 import { generateSchedule, type ScheduledMatch } from '../../src/lib/domain/schedule'
@@ -206,31 +206,64 @@ Then('every match in the schedule lists exactly {int} players', async ({ world }
 
 // ---------- Scoring ----------
 
-async function enterScores(page: Page, a: string, b: string) {
+// Height of one number on a score wheel, in pixels.
+const WHEEL_ROW = 40
+
+// Picks a number on a score wheel by tapping it, as an admin does after scrolling it into view.
+async function pickScore(wheel: Locator, value: number) {
+  await wheel.getByRole('option', { name: String(value), exact: true }).click()
+  await expect(wheel.getByRole('option', { selected: true })).toHaveText(String(value))
+}
+
+async function enterScores(page: Page, a: number, b: number) {
   const section = page.getByTestId('current-match')
-  const inputs = section.getByRole('textbox')
-  await inputs.nth(0).fill(a)
-  await inputs.nth(1).fill(b)
+  const wheels = section.getByRole('listbox')
+  await pickScore(wheels.nth(0), a)
+  await pickScore(wheels.nth(1), b)
   await submit(page, () => section.getByRole('button', { name: 'Save Result and Open Next Match' }).click())
+}
+
+function wheelOf(world: World, label: string): Locator {
+  return world.page.getByTestId('current-match').getByRole('listbox', { name: label, exact: true })
 }
 
 When('I save the score {int} to {int} for the current match', async ({ world }, a: number, b: number) => {
   const before = await world.page.getByTestId('current-match').textContent()
-  await enterScores(world.page, String(a), String(b))
+  await enterScores(world.page, a, b)
   await expect(world.page.getByTestId('current-match')).not.toHaveText(before ?? '')
 })
 
-When('I enter the scores {string} and {string} for the current match', async ({ world }, a: string, b: string) => {
-  await enterScores(world.page, a, b)
+// Scrolls the wheel itself, as a flick does; the wheel snaps to the number in its middle band.
+// A mouse wheel, because synthetic touch swipes don't reach inner scrollers on every platform.
+When('I scroll the score wheel of {string} {int} numbers lower', async ({ world }, label: string, count: number) => {
+  const box = await wheelOf(world, label).boundingBox()
+  if (!box) throw new Error(`No score wheel for ${label}`)
+  await world.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await world.page.mouse.wheel(0, -count * WHEEL_ROW)
 })
 
-Then('only the current match has score fields', async ({ world }) => {
-  await expect(world.page.getByTestId('current-match').getByRole('textbox')).toHaveCount(2)
-  await expect(world.page.getByTestId('all-matches').getByRole('textbox')).toHaveCount(0)
+// Taps without waiting for the wheel to settle, like an admin who taps Save straight away.
+When('I tap {int} on the score wheel of {string}', async ({ world }, n: number, label: string) => {
+  await wheelOf(world, label).getByRole('option', { name: String(n), exact: true }).click()
 })
 
-Then('I see a score field labeled {string}', async ({ world }, label: string) => {
-  await expect(world.page.getByTestId('current-match').getByLabel(label, { exact: true })).toBeVisible()
+When('I press {string} on the score wheel of {string}', async ({ world }, key: string, label: string) => {
+  await wheelOf(world, label).press(key)
+})
+
+Then('the score wheels show {int} and {int}', async ({ world }, a: number, b: number) => {
+  const wheels = world.page.getByTestId('current-match').getByRole('listbox')
+  await expect(wheels.nth(0).getByRole('option', { selected: true })).toHaveText(String(a))
+  await expect(wheels.nth(1).getByRole('option', { selected: true })).toHaveText(String(b))
+})
+
+Then('only the current match has score wheels', async ({ world }) => {
+  await expect(world.page.getByTestId('current-match').getByRole('listbox')).toHaveCount(2)
+  await expect(world.page.getByTestId('all-matches').getByRole('listbox')).toHaveCount(0)
+})
+
+Then('I see a score wheel labeled {string}', async ({ world }, label: string) => {
+  await expect(wheelOf(world, label)).toBeVisible()
 })
 
 Then('match {int} shows {string}', async ({ world }, n: number, text: string) => {
@@ -269,9 +302,9 @@ Then('the standings are:', async ({ world }, table: DataTable) => {
 When('I correct match {int} to {int} and {int}', async ({ world }, n: number, a: number, b: number) => {
   const row = world.page.getByTestId('match-row').nth(n - 1)
   await row.getByRole('button', { name: 'Edit Result' }).click()
-  const inputs = row.getByRole('textbox')
-  await inputs.nth(0).fill(String(a))
-  await inputs.nth(1).fill(String(b))
+  const wheels = row.getByRole('listbox')
+  await pickScore(wheels.nth(0), a)
+  await pickScore(wheels.nth(1), b)
   await row.getByRole('button', { name: 'Save', exact: true }).click()
 })
 
@@ -289,13 +322,13 @@ Given('{string} has the session {string} open on another browser', async ({ worl
   const page = await world.otherPage(alias)
   const session = world.session(title)
   await page.goto(`/c/${session.clubId}/sessions/${session.id}`)
-  await expect(page.getByTestId('current-match').getByRole('textbox')).toHaveCount(2)
+  await expect(page.getByTestId('current-match').getByRole('listbox')).toHaveCount(2)
 })
 
 When(
   'on the other browser {string} saves the score {int} to {int} for the current match',
   async ({ world }, alias: string, a: number, b: number) => {
-    await enterScores(await world.otherPage(alias), String(a), String(b))
+    await enterScores(await world.otherPage(alias), a, b)
   },
 )
 

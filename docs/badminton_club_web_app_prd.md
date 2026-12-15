@@ -372,10 +372,13 @@ contains the two pairs of each match.
 
 1. An administrator opens the current match. Matches are scored in schedule
    order, except for matches played later (Section 10.3).
-2. The administrator enters the final score for each pair. Each score field is
-   labeled with the pair's player names.
+2. The administrator picks the final score for each pair on a scroll wheel,
+   like a phone's alarm-clock picker, with no keyboard. Each wheel is labeled
+   with the pair's player names and runs from 0 to 30. Both wheels start at 21,
+   so a usual result needs only the losing pair's wheel moved. Tapping a number
+   on a wheel also picks it.
 3. The app checks that both values are non-negative whole numbers and are not
-   equal.
+   equal. Saving both wheels unchanged (21 : 21) is therefore refused.
 4. The administrator taps `Save Result and Open Next Match`.
 5. The result is saved, the match becomes `finished`, and the earliest pending
    match becomes `current`. This is the next match in the schedule, or a match
@@ -409,7 +412,8 @@ may rest twice in a row.
 
 1. An administrator opens a finished match.
 2. The administrator taps `Edit Result`.
-3. The administrator enters the corrected final scores.
+3. The administrator picks the corrected final scores on the same wheels,
+   which start at the saved scores.
 4. The app shows a confirmation with the saved scores and the new scores.
 5. After confirmation, the score and the winner are updated.
 
@@ -453,7 +457,8 @@ shows the new name and date.
 ## 11. Screens
 
 Every screen is designed for a phone first, from 360 pixels wide, and also
-works in a desktop browser. Score fields open the number keyboard.
+works in a desktop browser. Scores are picked on scroll wheels, so entering a
+score never opens the keyboard; on a computer the arrow keys also move them.
 
 The top bar shows the current club, which the user taps to switch clubs, and a
 menu with `Language`, `Account` and `Sign out`. The app remembers the last
@@ -594,8 +599,12 @@ Wednesday Badminton
 Current: Match 4/9
 Jack + Amy vs Kevin + Tony
 
-Jack + Amy:   [  ]
-Kevin + Tony: [  ]
+ Jack + Amy     Kevin + Tony
+     19              13
+     20              14
+   [ 21 ]    :     [ 15 ]
+     22              16
+     23              17
 [ Save Result and Open Next Match ]
 [ Play Later ]
 [ End Session ]
@@ -1058,7 +1067,9 @@ catches pull requests that pass alone but break together.
 - [ ] A saved score determines the winner.
 - [ ] A stale concurrent save is rejected instead of silently overwriting
   data.
-- [ ] Score fields are labeled with player names; `Team A` and `Team B` never
+- [ ] Scores are picked on scroll wheels from 0 to 30 that start at 21, with
+  no keyboard.
+- [ ] Score wheels are labeled with player names; `Team A` and `Team B` never
   appear.
 - [ ] Saving a result and advancing the session succeed or fail together.
 
