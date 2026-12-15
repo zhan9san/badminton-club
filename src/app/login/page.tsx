@@ -1,4 +1,3 @@
-import Script from 'next/script'
 import { redirect } from 'next/navigation'
 import { TopBar } from '@/components/TopBar'
 import { ui } from '@/components/ui'
@@ -22,7 +21,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
         <p className={`${ui.muted} mt-4`}>{t('login.hint')}</p>
       </main>
-      {siteKey && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="afterInteractive" />}
     </>
   )
 }

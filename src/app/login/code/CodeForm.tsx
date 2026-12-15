@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { resendLoginCodeAction, verifyCodeAction } from '@/app/actions/auth'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
+import { HumanCheck } from '@/components/HumanCheck'
 import { useT } from '@/components/I18nProvider'
 import { ui } from '@/components/ui'
 
@@ -45,7 +46,7 @@ export function CodeForm({ email, next, siteKey }: { email: string; next: string
       </ActionForm>
       <ActionForm action={resendLoginCodeAction} onDone={(state) => !state.error && setLeft(WAIT_SECONDS)}>
         <input type="hidden" name="email" value={email} />
-        {siteKey && left <= 0 && <div className="cf-turnstile" data-sitekey={siteKey} />}
+        {siteKey && left <= 0 && <HumanCheck siteKey={siteKey} />}
         <SubmitButton kind="secondary" className="w-full" disabled={left > 0}>
           {left > 0 ? t('code.resendIn', { time }) : t('code.resend')}
         </SubmitButton>

@@ -901,6 +901,10 @@ npm run dev
   local development.
 - Scenarios that depend on time, such as code expiry, password lock and the
   30-day login, move the app's clock forward for that scenario only.
+- The human check scenarios run against a second copy of the app with the
+  bot check on. It uses Cloudflare's published test keys, which always pass,
+  so these scenarios need internet access. The other scenarios run with the
+  check off.
 - `npm run test:behavior` runs them. `npm run test:behavior:ui` opens them in
   a window to watch them step by step.
 
