@@ -3,22 +3,27 @@
 # requires-python = ">=3.11"
 # dependencies = ["pyyaml>=6"]
 # ///
-"""Check or apply the Cloudflare setup described in deploy/cloudflare.yaml.
+"""Check or apply the Cloudflare and Resend setup described in deploy/infra.yaml.
 
-    uv run deploy/cloudflare.py check     # read only; exit code 1 if anything is off
-    uv run deploy/cloudflare.py apply     # create or update what doesn't match
-    uv run deploy/cloudflare.py turnstile-keys | ...   # used by deploy/server-env.sh
+    uv run deploy/infra.py check     # read only; exit code 1 if anything is off
+    uv run deploy/infra.py apply     # create or update what doesn't match
+    uv run deploy/infra.py turnstile-keys | ...   # used by deploy/server-env.sh
 
-Covers the zone, the tunnel (exists, connector healthy, routes), the DNS
-records for routed hostnames, other DNS records such as the ones for sending
-email, the Turnstile bot-check widget, the One-time PIN login method, the
-allowed-emails policies and the Access applications. Then it checks from
-outside that each Access application asks for sign-in and that every other
-routed site answers. Running apply twice changes nothing the second time. The
-API token and the Turnstile secret key are never printed to a terminal.
+Cloudflare: the zone, the tunnel (exists, connector healthy, routes), the DNS
+records for routed hostnames, other DNS records, the Turnstile bot-check
+widget, the One-time PIN login method, the allowed-emails policies and the
+Access applications.
 
-Copied from the mathwork repo's deploy/cloudflare.py and extended with the
-other DNS records, the Turnstile widget and the outside check of open sites.
+Resend: the sending domain, its settings, the DNS records Resend asks for
+(added in Cloudflare) and its verification.
+
+Then it checks from outside that each Access application asks for sign-in and
+that every other routed site answers. Running apply twice changes nothing the
+second time. The API keys and the Turnstile secret key are never printed to a
+terminal.
+
+Started as a copy of the mathwork repo's deploy/cloudflare.py, extended with
+the other DNS records, Turnstile, Resend and the outside check of open sites.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -39,9 +45,20 @@ API = "https://api.cloudflare.com/client/v4"
 HERE = Path(__file__).resolve().parent
 TOKEN_FILE = Path.home() / ".config" / "xiti" / "cloudflare-token"
 CATCH_ALL = {"service": "http_status:404"}
+RESEND_API = "https://api.resend.com"
+# A full-access key, kept on the laptop only. The server has its own key that can only send.
+RESEND_KEY_FILE = Path.home() / ".config" / "xiti" / "resend-admin-key"
 
 
-class CloudflareError(RuntimeError):
+class ApiError(RuntimeError):
+    pass
+
+
+class CloudflareError(ApiError):
+    pass
+
+
+class ResendError(ApiError):
     pass
 
 
@@ -74,6 +91,50 @@ class Client:
             msgs = "; ".join(f"{e.get('code')}: {e.get('message')}" for e in payload.get("errors", []))
             raise CloudflareError(f"{method} {path}: {msgs or 'request failed'}")
         return payload.get("result")
+
+
+class Resend:
+    def __init__(self, key: str) -> None:
+        self.key = key
+
+    def call(self, method: str, path: str, body: Any = None) -> Any:
+        data = json.dumps(body).encode() if body is not None else None
+        for attempt in range(3):
+            req = urllib.request.Request(
+                RESEND_API + path,
+                data=data,
+                method=method,
+                headers={
+                    "Authorization": f"Bearer {self.key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "badminton-club-infra",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    raw = resp.read()
+                    return json.loads(raw) if raw else {}
+            except urllib.error.HTTPError as exc:
+                if exc.code == 429 and attempt < 2:  # rate limit: a few requests a second
+                    time.sleep(1)
+                    continue
+                try:
+                    payload = json.load(exc)
+                except json.JSONDecodeError:
+                    raise ResendError(f"{method} {path}: HTTP {exc.code}") from exc
+                raise ResendError(f"{method} {path}: {payload.get('name')}: {payload.get('message')}") from exc
+            except urllib.error.URLError as exc:
+                raise ResendError(f"{method} {path}: {exc.reason}") from exc
+        raise ResendError(f"{method} {path}: rate limited")
+
+
+def load_resend_key() -> str:
+    key = os.environ.get("RESEND_ADMIN_KEY", "").strip()
+    if not key and RESEND_KEY_FILE.exists():
+        key = RESEND_KEY_FILE.read_text().strip()
+    if not key:
+        sys.exit(f"No Resend key: set RESEND_ADMIN_KEY or save a full-access key to {RESEND_KEY_FILE} (chmod 600).")
+    return key
 
 
 def load_token() -> str:
@@ -117,12 +178,12 @@ class Report:
         self.problems += 1
         print(f"  FAIL  {what}" + (f"\n        -> {hint}" if hint else ""))
 
-    def drift(self, what: str, fix: Callable[[], None]) -> None:
-        """Something that doesn't match; apply fixes it."""
+    def drift(self, what: str, fix: Callable[[], None], after: str = "") -> None:
+        """Something that doesn't match; apply fixes it, then shows the `after` note."""
         if self.apply:
             fix()
             self.changes += 1
-            print(f"  FIXED {what}")
+            print(f"  FIXED {what}" + (f"\n        -> {after}" if after else ""))
         else:
             self.problems += 1
             print(f"  DIFF  {what}  (apply will fix)")
@@ -251,6 +312,73 @@ def check_turnstile(cf: Client, r: Report, acct: str, cfg: dict[str, Any]) -> No
     else:
         r.drift(f"Turnstile widget '{cfg['name']}' differs (domains or mode)",
                 lambda: cf.call("PUT", f"/accounts/{acct}/challenges/widgets/{sitekey}", body))
+
+
+def resend_record_name(name: str, domain: str, zone: str) -> str:
+    """Resend names records relative to the domain or to the zone ('send' or
+    'send.bm' for bm.xiti.fyi); Cloudflare wants the full name."""
+    if name == zone or name.endswith("." + zone):
+        return name
+    sub = domain[: -len(zone) - 1] if domain != zone else ""
+    if sub and (name == sub or name.endswith("." + sub)):
+        return f"{name}.{zone}"
+    return f"{name}.{domain}"
+
+
+def check_resend(cf: Client, rs: Resend, r: Report, zone_id: str, zone: str, cfg: dict[str, Any]) -> None:
+    domain = cfg["domain"]
+    region = cfg.get("region", "us-east-1")
+    settings = {
+        "open_tracking": bool(cfg.get("open_tracking", False)),
+        "click_tracking": bool(cfg.get("click_tracking", False)),
+        "tls": cfg.get("tls", "opportunistic"),
+    }
+    found = next((d for d in rs.call("GET", "/domains").get("data") or [] if d.get("name") == domain), None)
+    if found is None:
+        created: dict[str, Any] = {}
+        r.drift(f"Resend domain {domain} missing",
+                lambda: created.update(rs.call("POST", "/domains", {"name": domain, "region": region, **settings})))
+        if not created:
+            print("        (its DNS records are known once the domain exists)")
+            return
+        domain_id = created["id"]
+    else:
+        domain_id = found["id"]
+
+    info = rs.call("GET", f"/domains/{domain_id}")
+    if info.get("region") != region:
+        r.fail(f"Resend domain {domain} sends from region {info.get('region')}, not {region}",
+               "The region can't be changed: put it in the YAML, or delete the domain in Resend and run apply.")
+    elif found is not None:
+        r.ok(f"Resend domain {domain} ({region})")
+    # Resend doesn't return every setting (not TLS, for one): check those it does.
+    shown = {k: v for k, v in settings.items() if k in info}
+    differ = [k for k, v in shown.items() if info[k] != v]
+    if differ:
+        r.drift(f"Resend settings differ ({', '.join(differ)})",
+                lambda: rs.call("PATCH", f"/domains/{domain_id}", settings))
+    else:
+        r.ok("Resend settings: " + ", ".join(f"{k} {v}" for k, v in shown.items()))
+
+    for rec in info.get("records") or []:
+        wanted: dict[str, Any] = {
+            "type": rec["type"],
+            "name": resend_record_name(rec["name"], domain, zone),
+            "content": unquote(str(rec["value"])),
+        }
+        if rec.get("priority") is not None:
+            wanted["priority"] = rec["priority"]
+        guard(r, f"DNS {wanted['type']} {wanted['name']}", check_record, cf, r, zone_id, wanted)
+
+    status = info.get("status")
+    if status == "verified":
+        r.ok(f"Resend domain {domain} verified")
+    elif status == "pending":
+        r.fail(f"Resend domain {domain} is being verified", "Resend is checking the records: run check again in a few minutes.")
+    else:
+        r.drift(f"Resend domain {domain} not verified ({status})",
+                lambda: rs.call("POST", f"/domains/{domain_id}/verify"),
+                after="Resend is checking the records: run check again in a few minutes.")
 
 
 def check_login(cf: Client, r: Report, acct: str, kind: str) -> str | None:
@@ -402,14 +530,20 @@ def account_id(cf: Client, given: str | None) -> str:
 
 PERMISSION_HINT = (
     "The API token is probably missing a permission for this step. Edit the token "
-    "(My Profile > API Tokens) and compare with the list in deploy/cloudflare.yaml."
+    "(My Profile > API Tokens) and compare with the list in deploy/infra.yaml."
 )
+RESEND_KEY_HINT = f"Resend needs a full-access key here, saved to {RESEND_KEY_FILE}."
 
 
 def guard(r: Report, label: str, fn: Callable[..., Any], *args: Any) -> Any:
-    """Run one check; a Cloudflare error fails that check instead of the whole run."""
+    """Run one check; an API error fails that check instead of the whole run."""
     try:
         return fn(*args)
+    except ResendError as exc:
+        msg = str(exc)
+        hint = RESEND_KEY_HINT if ("restricted_api_key" in msg or "invalid_api_key" in msg) else ""
+        r.fail(f"{label}: {msg.split(': ', 1)[-1]}", hint)
+        return None
     except CloudflareError as exc:
         msg = str(exc)
         hint = PERMISSION_HINT if ("10000" in msg or "Authentication" in msg or "403" in msg) else ""
@@ -438,6 +572,11 @@ def run(cfg: dict[str, Any], apply: bool, base: Path = HERE) -> Report:
         print("Other DNS records")
         for rec in cfg["dns_records"]:
             guard(r, f"DNS {rec['type']} {rec['name']}", check_record, cf, r, zone_id, rec)
+
+    if zone_id and cfg.get("resend"):
+        print("Email (Resend)")
+        rs = Resend(load_resend_key())
+        guard(r, "Resend", check_resend, cf, rs, r, zone_id, cfg["zone"], cfg["resend"])
 
     if cfg.get("turnstile"):
         print("Bot check (Turnstile)")
@@ -482,19 +621,19 @@ def turnstile_keys(cfg: dict[str, Any]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("action", choices=["check", "apply", "turnstile-keys"])
-    parser.add_argument("--config", type=Path, default=HERE / "cloudflare.yaml")
+    parser.add_argument("--config", type=Path, default=HERE / "infra.yaml")
     args = parser.parse_args()
     cfg = yaml.safe_load(args.config.read_text())
     if args.action == "turnstile-keys":
         try:
             turnstile_keys(cfg)
-        except CloudflareError as exc:
-            sys.exit(f"Cloudflare API error: {exc}")
+        except ApiError as exc:
+            sys.exit(f"API error: {exc}")
         return
     try:
         r = run(cfg, apply=args.action == "apply", base=args.config.resolve().parent)
-    except CloudflareError as exc:
-        sys.exit(f"Cloudflare API error: {exc}")
+    except ApiError as exc:
+        sys.exit(f"API error: {exc}")
     if args.action == "apply":
         print(f"\n{r.changes} change(s) made; {r.problems} problem(s) need you.")
     else:

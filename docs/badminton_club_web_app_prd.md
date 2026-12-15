@@ -814,8 +814,9 @@ currently saved score before it is replaced.
   opened on the server, and Cloudflare provides HTTPS.
 - The database is backed up every night on the server, and backups are kept
   for 14 days.
-- The Cloudflare setup (tunnel route, email DNS records and the Turnstile bot
-  check) is described in `deploy/cloudflare.yaml` and applied by a script.
+- The Cloudflare and Resend setup (tunnel route, Turnstile bot check, sending
+  domain and its DNS records) is described in `deploy/infra.yaml` and applied
+  by a script.
   New versions are built on a laptop and copied to the server by a script, and
   the previous version is kept for a rollback.
 

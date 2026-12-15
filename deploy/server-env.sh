@@ -24,7 +24,7 @@ fi
 
 # Collect everything first, so a failure changes nothing on the server.
 settings="RESEND_API_KEY=$(tr -d '[:space:]' <"$RESEND_KEY_FILE")"
-if turnstile="$(uv run --quiet "$ROOT/deploy/cloudflare.py" turnstile-keys --config "$ROOT/deploy/cloudflare.yaml")"; then
+if turnstile="$(uv run --quiet "$ROOT/deploy/infra.py" turnstile-keys)"; then
   settings+=$'\n'"$turnstile"
 else
   echo "Warning: no Turnstile keys, so the app runs without the bot check." >&2
