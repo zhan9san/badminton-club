@@ -7,7 +7,7 @@
 #
 # Builds the committed code (HEAD) in a clean folder: changes that aren't
 # committed are not shipped, and a running `npm run dev` is left alone.
-# HEAD must have passed CI on main (waits while CI is still running). Needs the
+# HEAD must have passed CI on main (waits while that run starts or runs). Needs the
 # GitHub CLI (gh). In an emergency, DEPLOY_WITHOUT_CI=1 skips the check.
 # The previous version stays in /opt/badminton/app.old for a rollback.
 # The database in /var/lib/badminton is kept.
@@ -34,14 +34,26 @@ check_ci() {
     echo "Checking CI needs the GitHub CLI (gh)." >&2
     exit 1
   fi
-  local sha run id status conclusion
+  local sha run id status conclusion tries=0
   sha="$(git -C "$ROOT" rev-parse HEAD)"
-  run="$(cd "$ROOT" && gh run list --workflow test.yml --branch main --event push --commit "$sha" \
-    --limit 1 --json databaseId,status,conclusion --jq '.[] | "\(.databaseId) \(.status) \(.conclusion)"')"
-  if [ -z "$run" ]; then
-    echo "No CI run on main for $COMMIT. Deploy a commit that is merged and pushed to main." >&2
+  git -C "$ROOT" fetch -q origin main
+  if ! git -C "$ROOT" merge-base --is-ancestor "$sha" origin/main; then
+    echo "$COMMIT is not on main. Deploy a commit that is merged and pushed to main." >&2
     exit 1
   fi
+  # Right after a merge, GitHub takes a few seconds to start main's run.
+  while :; do
+    run="$(cd "$ROOT" && gh run list --workflow test.yml --branch main --event push --commit "$sha" \
+      --limit 1 --json databaseId,status,conclusion --jq '.[] | "\(.databaseId) \(.status) \(.conclusion)"')"
+    if [ -n "$run" ]; then break; fi
+    if [ "$tries" -ge 12 ]; then
+      echo "No CI run on main for $COMMIT after a minute. Check GitHub Actions." >&2
+      exit 1
+    fi
+    if [ "$tries" = 0 ]; then echo "== Wait for CI on main to start ($COMMIT)"; fi
+    tries=$((tries + 1))
+    sleep 5
+  done
   read -r id status conclusion <<<"$run"
   if [ "$status" != completed ]; then
     echo "== Wait for CI on main ($COMMIT)"
