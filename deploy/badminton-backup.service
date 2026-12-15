@@ -1,0 +1,28 @@
+# Copies the database to /var/lib/badminton/backups, keeping 14 days.
+# Started each night by badminton-backup.timer; installed by deploy/push.sh.
+#
+# To restore a copy:
+#   systemctl stop badminton
+#   cd /var/lib/badminton && rm -f app.db-wal app.db-shm
+#   cp backups/app-YYYY-MM-DD.db app.db && chown badminton:badminton app.db
+#   systemctl start badminton
+
+[Unit]
+Description=Back up the Badminton Club database
+
+[Service]
+Type=oneshot
+User=badminton
+Group=badminton
+Environment=DATABASE_PATH=/var/lib/badminton/app.db
+Environment=BACKUP_DIR=/var/lib/badminton/backups
+Environment=BACKUP_KEEP=14
+ExecStart=/opt/badminton/node/bin/node /opt/badminton/app/deploy/backup.mjs
+
+StateDirectory=badminton
+StateDirectoryMode=0750
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
