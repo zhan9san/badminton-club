@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cx } from '@/components/ui'
 
 const ROW = 40 // Height of one number, in pixels.
@@ -26,11 +26,15 @@ export function ScoreWheel({
   // The number the wheel is gliding to after a tap or key. The numbers it passes on the way
   // must not replace it, or a quick Save would send one of them.
   const gliding = useRef<number | null>(null)
+  // Hidden until it shows the starting number: the page's HTML can't set a scroll position,
+  // so before this the wheel would show 0 and ignore a flick.
+  const [ready, setReady] = useState(false)
   const id = `${name}-${labelId}`
 
   // Start with the given number in the middle band, without animating.
   useEffect(() => {
     ref.current?.scrollTo({ top: value * ROW })
+    setReady(true)
     // Only when the wheel first shows: later changes come from the wheel itself.
   }, [])
 
@@ -56,7 +60,7 @@ export function ScoreWheel({
   }
 
   return (
-    <div className="relative">
+    <div className={cx('relative', !ready && 'invisible')}>
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 rounded-lg bg-emerald-50 ring-1 ring-emerald-600"

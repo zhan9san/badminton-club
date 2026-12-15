@@ -21,10 +21,10 @@ Feature: Scores and standings
     And I do not see "Team A"
     And I do not see "Team B"
 
-  Scenario: An admin swipes the losing pair's wheel and saves, with no keyboard
+  Scenario: An admin scrolls the losing pair's wheel and saves, with no keyboard
     When I open the session "Week 1"
     Then the score wheels show 21 and 21
-    When I swipe the score wheel of "Kevin + Tony" down 6 rows
+    When I scroll the score wheel of "Kevin + Tony" 6 numbers lower
     Then the score wheels show 21 and 15
     When I click "Save Result and Open Next Match"
     Then match 1 shows "21 : 15"

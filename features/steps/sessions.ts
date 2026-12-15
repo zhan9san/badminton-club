@@ -233,19 +233,13 @@ When('I save the score {int} to {int} for the current match', async ({ world }, 
   await expect(world.page.getByTestId('current-match')).not.toHaveText(before ?? '')
 })
 
-// A real touch swipe: the finger moves down, so the wheel shows lower numbers.
-When('I swipe the score wheel of {string} down {int} rows', async ({ world }, label: string, rows: number) => {
+// Scrolls the wheel itself, as a flick does; the wheel snaps to the number in its middle band.
+// A mouse wheel, because synthetic touch swipes don't reach inner scrollers on every platform.
+When('I scroll the score wheel of {string} {int} numbers lower', async ({ world }, label: string, count: number) => {
   const box = await wheelOf(world, label).boundingBox()
   if (!box) throw new Error(`No score wheel for ${label}`)
-  const cdp = await world.page.context().newCDPSession(world.page)
-  await cdp.send('Input.synthesizeScrollGesture', {
-    x: Math.round(box.x + box.width / 2),
-    y: Math.round(box.y + box.height / 2),
-    yDistance: rows * WHEEL_ROW,
-    gestureSourceType: 'touch',
-    speed: 400,
-  })
-  await cdp.detach()
+  await world.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await world.page.mouse.wheel(0, -count * WHEEL_ROW)
 })
 
 // Taps without waiting for the wheel to settle, like an admin who taps Save straight away.
