@@ -22,6 +22,8 @@ Environment=NODE_OPTIONS=--max-old-space-size=160
 # AUTH_SECRET, RESEND_API_KEY, the Turnstile keys and PLATFORM_OWNER_EMAIL.
 EnvironmentFile=/etc/badminton/app.env
 ExecStart=/opt/badminton/node/bin/node /opt/badminton/app/server.js
+# Node exits with 143 when stopped (SIGTERM); that is a clean stop, not a failure.
+SuccessExitStatus=143
 Restart=on-failure
 RestartSec=5
 
