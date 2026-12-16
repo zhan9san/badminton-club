@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { normalizeEmail, isValidEmail } from '@/lib/domain/email'
 import { formatDiff, formatWinRate, fromPlayerView, isValidDate, todayIn } from '@/lib/domain/format'
 import { myNextMatch, playOrder } from '@/lib/domain/homeCard'
-import { nameKey, validateName } from '@/lib/domain/names'
+import { nameKey, suggestTitle, validateName } from '@/lib/domain/names'
 import { validateScores } from '@/lib/domain/scores'
 import { computeStandings, type ScoredMatch } from '@/lib/domain/standings'
 
@@ -14,6 +14,18 @@ describe('names', () => {
     expect(validateName('x'.repeat(21))).toEqual({ ok: false, error: 'name.tooLong' })
     expect(validateName('🏸'.repeat(20)).ok).toBe(true)
     expect(validateName('张伟').ok).toBe(true)
+  })
+
+  test("a suggested session title is the date and that day's session number", () => {
+    const day = '2026-12-16'
+    expect(suggestTitle(day, [])).toBe('2026-12-16 01')
+    expect(suggestTitle(day, ['2026-12-16 01'])).toBe('2026-12-16 02')
+    // A renamed first session still counts, so the second is 02.
+    expect(suggestTitle(day, ['abc'])).toBe('2026-12-16 02')
+    expect(suggestTitle(day, ['abc', '2026-12-16 02'])).toBe('2026-12-16 03')
+    // 01 was deleted and 02 is taken, so the next free number is used.
+    expect(suggestTitle(day, ['2026-12-16 02'])).toBe('2026-12-16 03')
+    expect(suggestTitle(day, Array.from({ length: 99 }, (_, i) => `x${i}`))).toBe('2026-12-16 100')
   })
 })
 

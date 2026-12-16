@@ -109,6 +109,28 @@ function matchCountOf(ctx: Ctx, sessionId: string): number {
 
 // ---------- Creating sessions ----------
 
+// What New Session starts with: each date's session titles, for the suggested title, and for
+// Play Again the players of an earlier session of the club who are still in it.
+export function newSessionStart(ctx: Ctx, accountId: string, clubId: string, fromSessionId?: string) {
+  requireAdmin(ctx, accountId, clubId)
+  const titlesByDate: Record<string, string[]> = {}
+  for (const row of all<{ date: string; title: string }>(ctx.db, 'SELECT date, title FROM sessions WHERE club_id = ?', clubId)) {
+    titlesByDate[row.date] ??= []
+    titlesByDate[row.date].push(row.title)
+  }
+  const selected = fromSessionId
+    ? all<{ player_id: string }>(
+        ctx.db,
+        `SELECT sp.player_id FROM session_players sp JOIN sessions s ON s.id = sp.session_id
+         JOIN players p ON p.id = sp.player_id
+         WHERE s.id = ? AND s.club_id = ? AND p.active = 1 ORDER BY sp.position`,
+        fromSessionId,
+        clubId,
+      ).map((r) => r.player_id)
+    : []
+  return { titlesByDate, selected }
+}
+
 export function confirmSession(
   ctx: Ctx,
   accountId: string,

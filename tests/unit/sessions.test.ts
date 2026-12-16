@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { generateSchedule } from '@/lib/domain/schedule'
 import { createClub, requireMember } from '@/lib/server/clubs'
 import type { Ctx } from '@/lib/server/context'
-import { all, get } from '@/lib/server/db'
+import { all, get, run } from '@/lib/server/db'
 import { AppError } from '@/lib/server/errors'
 import {
   AUTO_END_AFTER,
@@ -12,6 +12,7 @@ import {
   endExpiredSessions,
   endSession,
   myHistory,
+  newSessionStart,
   postponeMatch,
   saveResult,
   sessionDetail,
@@ -333,5 +334,31 @@ describe('automatic end', () => {
     ).toBe('match.sessionEnded')
     expect(code(() => postponeMatch(late, admin.accountId, { matchId: second.id }))).toBe('match.sessionEnded')
     expect(all(ctx.db, 'SELECT id FROM matches WHERE session_id = ?', sessionId)).toHaveLength(1)
+  })
+})
+
+describe('new session start', () => {
+  test("lists each date's titles, and Play Again ticks the earlier session's players still in the club", () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const start = newSessionStart(ctx, club.admin.accountId, club.clubId, club.sessionId)
+    expect(start.titlesByDate).toEqual({ '2026-12-16': ['Week 1'] })
+    expect(start.selected).toEqual(club.playerIds)
+    expect(newSessionStart(ctx, club.admin.accountId, club.clubId).selected).toEqual([])
+
+    run(ctx.db, 'UPDATE players SET active = 0 WHERE id = ?', club.playerIds[1])
+    expect(newSessionStart(ctx, club.admin.accountId, club.clubId, club.sessionId).selected).toEqual([
+      club.playerIds[0],
+      ...club.playerIds.slice(2),
+    ])
+  })
+
+  test("only the club's admins can start one, and another club's session is ignored", () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const other = setup(ctx)
+    const lily = makeMember(ctx, club, 'Lily')
+    expect(code(() => newSessionStart(ctx, lily.viewer.accountId, club.clubId))).toBe('auth.adminOnly')
+    expect(newSessionStart(ctx, club.admin.accountId, club.clubId, other.sessionId).selected).toEqual([])
   })
 })

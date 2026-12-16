@@ -350,8 +350,15 @@ contains the two pairs of each match.
 ### 10.1 Create a Session
 
 1. An administrator taps `New Session`.
-2. The administrator enters a session name and date. The date defaults to
-   today in the club's time zone.
+2. The administrator checks the session name and date. The date defaults to
+   today in the club's time zone. The name is filled in as the date and the
+   session's number that day, such as `2026-12-16 01`, and can be changed:
+   - The number is one more than the club's sessions already on that date,
+     even if they were renamed, so the second session of a night is `02`. A
+     name already in use that day is skipped, so two sessions never share
+     one.
+   - Until the administrator types a name, the name follows the date when the
+     date is changed. A typed name is kept.
 3. The administrator selects exactly 5 or 6 active players of the club. If a
    player is missing, the administrator may add a new player from this screen
    without leaving it. The duplicate-name rule applies, and the new player stays
@@ -435,6 +442,11 @@ may rest twice in a row.
 7. While a session is active, Session Detail shows when it will end
    automatically, in the club's time zone. The time cannot be changed;
    administrators who finish earlier use `End Session`.
+8. Clubs often play another round with the same people. On a completed
+   session, administrators see `Play Again`. It opens `New Session` with the
+   same players already selected, except any who have left the club, and the
+   date and name filled in as usual. Players can still be added or removed,
+   and the schedule is generated and reviewed as in Section 10.1.
 
 ### 10.6 Edit a Session's Name and Date
 
@@ -581,8 +593,8 @@ Result: Win
 ### 11.8 New Session
 
 ```text
-Session name
-Date
+Session name: 2026-12-16 01
+Date: 2026-12-16
 Selected players: exactly 5 or exactly 6
 [ + Add new player ]
 [ Generate Full Schedule ]
@@ -1071,6 +1083,11 @@ catches pull requests that pass alone but break together.
 - [ ] The administrator can review all generated matches before starting.
 - [ ] The administrator can regenerate only before confirming the schedule.
 - [ ] Nothing is saved before `Confirm and Start`.
+- [ ] `New Session` fills in the name as the date and that day's session
+  number, such as `2026-12-16 02` for the second session; the administrator
+  can change it.
+- [ ] `Play Again` on a completed session opens `New Session` with the same
+  players selected.
 - [ ] If `Confirm and Start` cannot reach the server, the draft stays on
   screen and tapping again starts the session.
 - [ ] The app shows the current match and match number.

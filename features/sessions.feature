@@ -22,6 +22,33 @@ Feature: Session flow
     Then I see "Current: Match 1/9"
     And club "Wed" has 1 session
 
+  Scenario: New Session suggests a name from the date and the day's session number
+    Given a session "abc" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When I open the new session page of club "Wed"
+    Then the session name is today's date and "02"
+    When I fill "Date" with "2026-12-01"
+    Then the session name is "2026-12-01 01"
+    When I fill "Session name" with "Friday fun"
+    And I fill "Date" with "2026-12-02"
+    Then the session name is "Friday fun"
+
+  Scenario: Play Again starts a new session with the same players and the day's next name
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And all matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I click "Play Again"
+    Then only the players "Jack, Amy, Kevin, Tony, Wang, Zhe" are ticked
+    And the session name is today's date and "02"
+    When I click "Generate Full Schedule"
+    And I click "Confirm and Start"
+    Then I see "Current: Match 1/9"
+    And club "Wed" has 2 sessions
+
+  Scenario: Play Again is offered only once a session is over
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When I open the session "Week 1"
+    Then I do not see "Play Again"
+
   Scenario: Confirming without a connection keeps the draft for another try
     When I start a new session "Week 1" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
     And I click "Generate Full Schedule"
