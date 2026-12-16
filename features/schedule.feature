@@ -3,7 +3,7 @@ Feature: Schedule generation
 
   Background:
     Given a club "Wed" with admin "Jack"
-    And the club "Wed" has players "Amy, Kevin, Tony, Wang, Zhe, Li"
+    And the club "Wed" has players "Amy, Kevin, Tony, Wang, Zhe, Li, Ming, Hui"
     And I am logged in as "Jack"
 
   Scenario: Five players get five matches; each plays four; every pair is teammates exactly once
@@ -23,14 +23,37 @@ Feature: Schedule generation
     And no player sits out two matches in a row or plays more than three in a row
     And repeated teammate pairs do not play back to back
 
-  Scenario Outline: Only 5 or 6 players can be scheduled
+  Scenario: Seven players get seven matches; each plays four; nobody has the same teammate twice
+    When I start a new session "Seven" with players "Jack, Amy, Kevin, Tony, Wang, Zhe, Li"
+    And I click "Generate Full Schedule"
+    Then the schedule has 7 matches
+    And each player plays 4 matches in the schedule
+    And no two players are teammates more than once in the schedule
+    And no player sits out more than two matches in a row or plays more than three in a row
+
+  Scenario: Eight players get eight matches; each plays four; nobody has the same teammate twice
+    When I start a new session "Eight" with players "Jack, Amy, Kevin, Tony, Wang, Zhe, Li, Ming"
+    And I click "Generate Full Schedule"
+    Then the schedule has 8 matches
+    And each player plays 4 matches in the schedule
+    And no two players are teammates more than once in the schedule
+    And no player sits out more than two matches in a row or plays more than three in a row
+
+  Scenario: An eight-player session starts and shows its format
+    When I start a new session "Eight" with players "Jack, Amy, Kevin, Tony, Wang, Zhe, Li, Ming"
+    And I click "Generate Full Schedule"
+    And I click "Confirm and Start"
+    Then I see "8 players · 1 court · doubles · 8 matches"
+    And I see "Current: Match 1/8"
+
+  Scenario Outline: Only 5 to 8 players can be scheduled
     When I start a new session "Odd" with players "<players>"
     Then the "Generate Full Schedule" button is disabled
 
     Examples:
-      | players                                   |
-      | Jack, Amy, Kevin, Tony                    |
-      | Jack, Amy, Kevin, Tony, Wang, Zhe, Li     |
+      | players                                          |
+      | Jack, Amy, Kevin, Tony                           |
+      | Jack, Amy, Kevin, Tony, Wang, Zhe, Li, Ming, Hui |
 
   Scenario: The schedule never shows resting players
     When I start a new session "Six" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"

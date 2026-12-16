@@ -6,14 +6,24 @@ export interface ScheduledMatch {
 export type Random = () => number
 
 export const FORMATS = {
-  5: { id: 'five_players_one_court_doubles_five_matches', matchCount: 5, appearances: 4 },
-  6: { id: 'six_players_one_court_doubles_nine_matches', matchCount: 9, appearances: 6 },
+  5: { id: 'five_players_one_court_doubles_five_matches', players: 5, matchCount: 5, appearances: 4 },
+  6: { id: 'six_players_one_court_doubles_nine_matches', players: 6, matchCount: 9, appearances: 6 },
+  7: { id: 'seven_players_one_court_doubles_seven_matches', players: 7, matchCount: 7, appearances: 4 },
+  8: { id: 'eight_players_one_court_doubles_eight_matches', players: 8, matchCount: 8, appearances: 4 },
 } as const
 
 export type FormatId = (typeof FORMATS)[keyof typeof FORMATS]['id']
 
-export function formatFor(playerCount: number) {
-  return playerCount === 5 || playerCount === 6 ? FORMATS[playerCount] : null
+const PLAYER_COUNT_ERROR = 'Select 5 to 8 different players.'
+
+type Format = (typeof FORMATS)[keyof typeof FORMATS]
+
+export function formatFor(playerCount: number): Format | null {
+  return (FORMATS as Record<number, Format | undefined>)[playerCount] ?? null
+}
+
+export function playerCountOf(formatId: string): number {
+  return Object.values(FORMATS).find((format) => format.id === formatId)?.players ?? 0
 }
 
 function shuffle<T>(list: T[], random: Random): T[] {
@@ -99,11 +109,29 @@ function sixPlayerSchedule(playerIds: string[], random: Random): ScheduledMatch[
   return matches
 }
 
+// Seven and eight players: the players sit in a circle, and in match i the
+// players at places i and i + 1 partner against those at i + 2 and i + 4
+// (seven) or i + 2 and i + 5 (eight). Teammates are always one place apart, or
+// two (seven) or three (eight) places apart, and each such pair comes up once,
+// so nobody has the same teammate twice. Each player plays four matches, sits
+// out at most two in a row and plays at most three in a row.
+function rotationSchedule(playerIds: string[], random: Random): ScheduledMatch[] {
+  const p = shuffle(playerIds, random)
+  const far = p.length === 7 ? 4 : 5
+  const at = (k: number) => p[k % p.length]
+  return p.map((_, i) => orient([at(i), at(i + 1)], [at(i + 2), at(i + far)], random))
+}
+
 export function generateSchedule(playerIds: string[], random: Random = Math.random): ScheduledMatch[] {
   if (new Set(playerIds).size !== playerIds.length || !formatFor(playerIds.length)) {
-    throw new Error('Select exactly 5 or 6 different players.')
+    throw new Error(PLAYER_COUNT_ERROR)
   }
-  const matches = playerIds.length === 5 ? fivePlayerSchedule(playerIds, random) : sixPlayerSchedule(playerIds, random)
+  const matches =
+    playerIds.length === 5
+      ? fivePlayerSchedule(playerIds, random)
+      : playerIds.length === 6
+        ? sixPlayerSchedule(playerIds, random)
+        : rotationSchedule(playerIds, random)
   const check = validateSchedule(playerIds, matches)
   if (!check.ok) throw new Error(`Generated schedule is invalid: ${check.errors.join(' ')}`)
   return matches
@@ -117,7 +145,7 @@ export function validateSchedule(playerIds: string[], matches: unknown): { ok: b
   const ids = Array.isArray(playerIds) ? playerIds : []
   const format = formatFor(ids.length)
   if (!format || new Set(ids).size !== ids.length) {
-    return { ok: false, errors: ['Select exactly 5 or 6 different players.'] }
+    return { ok: false, errors: [PLAYER_COUNT_ERROR] }
   }
   if (!Array.isArray(matches) || matches.length !== format.matchCount) {
     return { ok: false, errors: [`The schedule must have exactly ${format.matchCount} matches.`] }
@@ -164,20 +192,28 @@ export function validateSchedule(playerIds: string[], matches: unknown): { ok: b
     return { ok: errors.length === 0, errors }
   }
 
-  let repeats = 0
-  for (const [key, at] of pairMatches) {
-    if (at.length < 1 || at.length > 2) {
-      errors.push(`Pair ${key} are teammates ${at.length} times; it must be once or twice.`)
-    }
-    if (at.length > 1) {
-      repeats += at.length - 1
-      for (let k = 1; k < at.length; k++) {
-        if (at[k] - at[k - 1] === 1) errors.push(`Repeated pair ${key} play back to back.`)
+  if (ids.length === 6) {
+    let repeats = 0
+    for (const [key, at] of pairMatches) {
+      if (at.length < 1 || at.length > 2) {
+        errors.push(`Pair ${key} are teammates ${at.length} times; it must be once or twice.`)
+      }
+      if (at.length > 1) {
+        repeats += at.length - 1
+        for (let k = 1; k < at.length; k++) {
+          if (at[k] - at[k - 1] === 1) errors.push(`Repeated pair ${key} play back to back.`)
+        }
       }
     }
+    if (repeats !== 3) errors.push(`There are ${repeats} repeated teammate pairs instead of 3.`)
+  } else {
+    for (const [key, at] of pairMatches) {
+      if (at.length > 1) errors.push(`Pair ${key} are teammates ${at.length} times; it must be at most once.`)
+    }
   }
-  if (repeats !== 3) errors.push(`There are ${repeats} repeated teammate pairs instead of 3.`)
 
+  // Six players may sit out only one match at a time; seven and eight, two.
+  const maxResting = ids.length === 6 ? 1 : 2
   for (const id of ids) {
     let resting = 0
     let playing = 0
@@ -185,8 +221,8 @@ export function validateSchedule(playerIds: string[], matches: unknown): { ok: b
       const plays = match.teamA.includes(id) || match.teamB.includes(id)
       resting = plays ? 0 : resting + 1
       playing = plays ? playing + 1 : 0
-      if (resting > 1) {
-        errors.push(`Player ${id} sits out two matches in a row.`)
+      if (resting > maxResting) {
+        errors.push(`Player ${id} sits out ${resting} matches in a row.`)
         break
       }
       if (playing > 3) {

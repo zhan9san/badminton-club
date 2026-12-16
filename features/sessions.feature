@@ -73,7 +73,7 @@ Feature: Session flow
     And I click "+ Add new player"
     And I fill "New player name" with "Lucy"
     And I click "Add"
-    Then I see "Selected players: 1 (exactly 5 or 6)"
+    Then I see "Selected players: 1 (5 to 8)"
     And club "Wed" has 1 player named "Lucy"
 
   Scenario: Matches are scored in schedule order

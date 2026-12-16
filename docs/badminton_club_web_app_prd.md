@@ -3,10 +3,11 @@
 ## 1. Product Summary
 
 A mobile-first web application for badminton clubs. Many independent clubs
-share one site. Club administrators approve members, add players, create
-sessions, generate the full doubles schedule before play starts, and enter only
-the final score after each match. Members see every session of their club,
-their own upcoming matches, their personal history, and session standings.
+share one site. Club administrators approve members, add players, open
+sign-ups, create sessions, generate the full doubles schedule before play
+starts, and enter only the final score after each match. Members sign up to
+play and see every session of their club, their own upcoming matches, their
+personal history, and session standings.
 
 This web app replaces the WeChat Mini Program described in
 `badminton_rotation_mini_program_prd.md`. Match formats, schedule rules, score
@@ -21,6 +22,8 @@ payments, live point-by-point scoring, or emails other than login codes.
 ## 2. Goals
 
 - Remove manual work when organizing a small badminton session.
+- Let members sign up to play themselves, so administrators no longer
+  collect names by hand in the group chat.
 - Generate a complete, fair doubles schedule before the session starts.
 - Let club administrators record and correct final scores.
 - Let members see their club's sessions, their own matches and history, and
@@ -34,13 +37,14 @@ payments, live point-by-point scoring, or emails other than login codes.
 The first version must **not** include:
 
 - A public club directory or club search
-- Payments, fees, bookings, venue reservations or cost splitting
+- Payments, fees, venue bookings or cost splitting
+- Reminders about sign-ups, by email or any other way
 - Photos, avatars, file uploads, chat or comments
 - Point-by-point scoring, live scoreboards or real-time updates
 - All-time or cross-club rankings, charts, advanced statistics or exports
   (per-session standings are in scope; see Section 13.1)
 - Singles, mixed doubles, multiple courts, knockouts, leagues or tournaments
-- Player counts other than 5 or 6
+- Player counts other than 5 to 8
 - Re-generating remaining matches after a session has started
 - Emails other than login codes and email-change codes
 - Login with Google, WeChat or any other third-party account
@@ -75,11 +79,12 @@ An account holder who belongs to a club. Within that club, a member can:
 
 - View all sessions, matches, scores and standings
 - View their own upcoming matches and their own history
+- Sign up to play, or join the waiting list, and cancel
 - Rename their own player
 - Leave the club
 
-A member cannot create, score or delete sessions, manage players, handle join
-requests or change club settings.
+A member cannot create, score or delete sessions, open sign-ups, sign up
+other players, manage players, handle join requests or change club settings.
 
 ### 4.4 Club Administrator
 
@@ -92,6 +97,8 @@ everything a member can, plus:
 - Merge duplicate players
 - Remove a member's access to the club
 - Give and remove administrator rights
+- Open, change and delete sign-ups, and add or remove anyone on a sign-up's
+  list
 - Create sessions, generate and confirm schedules
 - Record and correct final scores
 - End a session early or delete a session that has no finished matches
@@ -110,8 +117,8 @@ are also a member of that club.
 
 ## 5. Accounts and Login
 
-There is no separate sign-up form. A person logs in with their email address,
-using either a code sent by email or a password.
+There is no separate registration form. A person logs in with their email
+address, using either a code sent by email or a password.
 
 ### 5.1 Identity
 
@@ -301,17 +308,18 @@ existing player.
 ## 8. Visibility and Authorization
 
 - A member can see all sessions of their club, including every match, score
-  and standings table.
+  and standings table, and every sign-up with its list.
 - `My Matches` and `My History` show only the user's own player in the current
   club.
 - Members see player names only. Email addresses are visible only to the
   club's administrators, and administrators' emails to the platform owner.
 - An account holder who is not a member of a club, including one with a
   pending or declined request, sees only that club's name.
-- Only administrators may create, edit, delete or score sessions; add, rename,
-  deactivate, merge or remove players; handle join requests; manage
+- Only administrators may create, edit, delete or score sessions; open,
+  change or delete sign-ups and add or remove other players on them; add,
+  rename, deactivate, merge or remove players; handle join requests; manage
   administrators; and change club settings. A member may rename only their own
-  player.
+  player, and sign up or cancel only for themselves.
 - Data from one club is never shown in another club.
 - The server checks every read and write against the logged-in account and its
   membership and role in the club. The browser is never trusted to say which
@@ -341,6 +349,26 @@ Exactly one court and doubles only.
 - Three teammate pairings repeat because nine matches contain eighteen
   teammate slots while six players have only fifteen unique pairs
 
+### 9.3 Seven Players
+
+- One court
+- Doubles
+- Seven matches per full schedule
+- Each player plays four matches
+- Each player does not play three matches
+- No two players are teammates more than once, so each player has four
+  different teammates
+
+### 9.4 Eight Players
+
+- One court
+- Doubles
+- Eight matches per full schedule, about what a club plays in one go
+- Each player plays four matches
+- Each player does not play four matches
+- No two players are teammates more than once, so each player has four
+  different teammates
+
 The app must not display or store a `resting players` field. The scheduler may
 work out non-playing players internally, but the schedule shown to users only
 contains the two pairs of each match.
@@ -354,15 +382,16 @@ contains the two pairs of each match.
    today in the club's time zone. The name is filled in as the date and the
    session's number that day, such as `2026-12-16 01`, and can be changed:
    - The number is one more than the club's sessions already on that date,
-     even if they were renamed, so the second session of a night is `02`. A
+     even if they were renamed, so the second session of a day is `02`. A
      name already in use that day is skipped, so two sessions never share
      one.
    - Until the administrator types a name, the name follows the date when the
      date is changed. A typed name is kept.
-3. The administrator selects exactly 5 or 6 active players of the club. If a
-   player is missing, the administrator may add a new player from this screen
-   without leaving it. The duplicate-name rule applies, and the new player stays
-   in the club for future sessions.
+3. The administrator selects 5 to 8 active players of the club. If a player
+   is missing, the administrator may add a new player from this screen without
+   leaving it. The duplicate-name rule applies, and the new player stays in the
+   club for future sessions. When the session is started from a sign-up
+   (Section 10.11), the players who signed up are already selected.
 4. The app selects the matching format automatically.
 5. The administrator taps `Generate Full Schedule`.
 6. The app generates every match of the session before play starts.
@@ -475,6 +504,88 @@ shows the new name and date.
 5. The app shows the latest 20 matches by default.
 6. `Load More` loads the next 20. History is never loaded all at once.
 
+### 10.9 Open a Sign-up
+
+A sign-up announces a time the club plays, on any day and at any time of day,
+so members can put their names down. It replaces collecting names by hand in
+the group chat.
+
+1. An administrator taps `New Sign-up` in `Sign-ups`.
+2. The administrator enters:
+   - The date, today or later, in the club's time zone
+   - The start and end time, such as `19:00` to `21:00`
+   - The venue, optional, up to 40 characters
+   - The number of spots, from 5 to 8, because a session has 5 to 8 players
+   - The deadline. It is filled in as 2 hours before the start and can be
+     changed to any time up to the start. Until it is changed by hand, it
+     follows the start time.
+
+   The times, venue and spots are filled in from the club's most recent
+   sign-up, or as `19:00` to `21:00` with 8 spots for the club's first one.
+3. The administrator taps `Save`. Members now see the sign-up on Home.
+
+- A club can have several sign-ups planned, including two on one day.
+- An administrator can change any detail of a sign-up at any time. A new
+  date must be today or later. If the spots are reduced below the number
+  signed up, the players who signed up last move to the front of the waiting
+  list. If spots are added, the waiting list moves up.
+- `Copy to Next Week` creates the same sign-up 7 days later, with an empty
+  list. There is no automatic weekly repeat.
+- An administrator can delete a sign-up after confirmation. Its list is
+  deleted with it. Sessions already started from it are kept.
+
+### 10.10 Sign Up and Cancel
+
+1. A member opens the sign-up from Home, or from its link shared in the
+   group chat. Someone who is not logged in logs in first and then sees the
+   sign-up. Someone who is not a member sees only the club's name (Section 8).
+2. The member taps `Sign Up`. If a spot is free, their player is added to the
+   list. If the list is full, the button is `Join Waiting List` instead, and
+   their player is added to the end of the waiting list.
+3. Until the start time, the member can tap `Cancel My Sign-Up` to leave the
+   list or the waiting list. This includes after the deadline, so a spot is
+   not wasted when plans change.
+4. When a player leaves the list for any reason, the first player on the
+   waiting list moves up at once. Nobody is notified: members see the change
+   the next time they open the app, and anyone can share the new list in the
+   group chat with `Copy for WeChat`.
+
+Rules:
+
+- Members sign up and cancel only for themselves. The list shows the name the
+  club knows them by.
+- After the deadline, members can no longer sign up or join the waiting list.
+  The sign-up shows `Sign-up closed`.
+- After the start time, members can no longer change the list.
+- Administrators can add any active player, including players without an
+  account, and remove anyone, at any time. A player added while the list is
+  full goes to the end of the waiting list.
+- The list and the waiting list are in the order players signed up. They are
+  up to date when the page is opened or refreshed; they do not update live.
+- A player who leaves the club, is removed or is deactivated is taken off
+  every sign-up whose start time has not passed, and the waiting list moves
+  up.
+- When two players are merged and both are on the same sign-up, the earlier
+  entry is kept.
+- `Copy for WeChat` copies the sign-up as text in the user's language, ready
+  to paste into the group chat: the club name, the date with the day of the
+  week, the time, the venue, the deadline, the numbered list, the waiting list
+  and the sign-up's link. Every member can use it.
+
+### 10.11 Start a Session from a Sign-up
+
+1. On the sign-up's date, administrators see `Start Session` on the sign-up
+   and on its Home card.
+2. It opens `New Session` with the sign-up's date and the players on the list
+   already selected. Players on the waiting list are not selected. The name is
+   filled in as usual (Section 10.1).
+3. The administrator removes anyone who did not come and adds anyone who came
+   without signing up, then generates and reviews the schedule as usual.
+4. For a second session the same day, `Play Again` (Section 10.5) starts
+   from the first session's players.
+
+The sign-up's list is not changed by who actually played.
+
 ## 11. Screens
 
 Every screen is designed for a phone first, from 360 pixels wide, and also
@@ -536,9 +647,24 @@ Enter another name, e.g. "Kevin W".
 
 - `My Matches`
 - `My History`
+- `Sign-ups`
 - `Sessions`
 - `Members` (administrator only)
 - `Club Settings`
+
+Home shows a card for each sign-up that has not ended, up to 3, nearest
+first:
+
+```text
+Wed 2026-12-23 · 19:00–21:00 · City Sports Hall
+Signed up 6/8 · Sign-up closes 17:00
+You're signed up            [ Cancel My Sign-Up ]
+```
+
+The last line is `[ Sign Up ]`, `[ Join Waiting List ]`,
+`You're #2 on the waiting list [ Cancel My Sign-Up ]` or `Sign-up closed`,
+depending on the member and the sign-up. On the sign-up's date, administrators
+also see `Start Session`.
 
 While a session is active, Home also shows a card at the top:
 
@@ -595,7 +721,7 @@ Result: Win
 ```text
 Session name: 2026-12-16 01
 Date: 2026-12-16
-Selected players: exactly 5 or exactly 6
+Selected players: 5 to 8
 [ + Add new player ]
 [ Generate Full Schedule ]
 ```
@@ -714,6 +840,50 @@ Sunday Smash          Admins: Amy    Members: 6
 [ Create club ]
 ```
 
+### 11.15 Sign-ups
+
+- Sign-ups that have not ended, nearest first, then past sign-ups, newest
+  first, 20 per page
+- Open a sign-up
+- Administrators only: `New Sign-up`
+
+### 11.16 Sign-up
+
+```text
+Wed 2026-12-23 · 19:00–21:00
+City Sports Hall
+Sign-up closes 2026-12-23 17:00
+
+Signed up 8/8
+1. Jack
+2. Amy
+3. Kevin
+...
+Waiting list
+1. Tony
+
+[ Join Waiting List ]
+[ Copy for WeChat ]
+```
+
+Administrators also see `+ Add player`, `Remove` next to each name, `Edit`,
+`Copy to Next Week` and `Delete`, and on the sign-up's date `Start Session`.
+
+`Copy for WeChat` text:
+
+```text
+Wednesday Badminton · Wed 2026-12-23 19:00–21:00
+City Sports Hall
+Sign-up closes 2026-12-23 17:00
+Signed up 8/8:
+1. Jack
+2. Amy
+...
+Waiting list:
+1. Tony
+Sign up: https://bm.xiti.fyi/…
+```
+
 ## 12. Schedule Requirements
 
 The schedule is generated before it is confirmed.
@@ -725,9 +895,11 @@ The schedule is generated before it is confirmed.
 - A player cannot appear twice in the same match.
 - Player appearances are balanced according to the format.
 - Avoid repeated teammate pairs whenever possible.
-- Six-player format only: no player sits out two matches in a row, no player
+- Six-player format: no player sits out two matches in a row, no player
   plays more than three matches in a row, and repeated teammate pairs do not
   play back to back.
+- Seven- and eight-player formats: no player sits out more than two matches
+  in a row, and no player plays more than three matches in a row.
 - Do not show non-playing players in the schedule.
 
 The five-player format needs no ordering rule: each player sits out exactly
@@ -750,6 +922,20 @@ For six selected players, the nine-match schedule must satisfy:
 - Exactly three teammate-pair occurrences are repeats across the full
   schedule.
 - No teammate pair appears more than twice.
+
+### 12.4 Seven-Player Acceptance Rule
+
+For seven selected players, the seven-match schedule must satisfy:
+
+- Every player appears in exactly four matches.
+- No unordered player pair appears as teammates more than once.
+
+### 12.5 Eight-Player Acceptance Rule
+
+For eight selected players, the eight-match schedule must satisfy:
+
+- Every player appears in exactly four matches.
+- No unordered player pair appears as teammates more than once.
 
 ## 13. Score Rules
 
@@ -787,7 +973,8 @@ corrected score.
   The choice is saved to the account and used for that account's emails.
 - Player names, club names and session titles are shown exactly as entered and
   are never translated.
-- Dates are shown as `YYYY-MM-DD` in both languages.
+- Dates are shown as `YYYY-MM-DD` in both languages. Sign-ups also show the
+  day of the week, such as `Wed 2026-12-23` or `周三 2026-12-23`.
 
 ## 15. Time
 
@@ -795,6 +982,8 @@ corrected score.
   administrator.
 - A session date is a calendar date in the club's time zone. `New Session`
   defaults to today in that time zone.
+- A sign-up's date, times and deadline are in the club's time zone. It has
+  started at its start time and ended at its end time.
 
 ## 16. Data Model
 
@@ -817,6 +1006,11 @@ These are logical records; exact names may differ in implementation.
   lists cheaper), match number, the two pairs, all four players, both scores,
   winner, status (`pending`, `current` or `finished`), version, the account
   that recorded the score, recorded, created and updated times.
+- **Sign-up**: club, date, start and end time, venue, spots, deadline, the
+  account that created it, created and updated times.
+- **Entry**: sign-up, player, when they signed up, and the account that added
+  them (the player's own or an administrator's). The first entries up to the
+  number of spots are the list; the rest are the waiting list.
 - **Login code**: email, purpose (`login` or `change email`), the code (stored
   only in a one-way form), expiry time and wrong-entry count.
 - **Login**: account, browser description, last used time and expiry time.
@@ -857,6 +1051,10 @@ currently saved score before it is replaced.
   added at the same moment.
 - Merging, linking an account to a player, and removing a member each succeed
   or fail as a whole.
+- When two members sign up for the last spot at the same moment, one gets it
+  and the other joins the waiting list, and each screen says which.
+- A player can be on a sign-up's list or waiting list only once, even if they
+  tap `Sign Up` twice.
 
 ### 17.4 Lost Connection and Updates
 
@@ -981,7 +1179,7 @@ npm run dev
 
 ### 21.2 Unit Tests
 
-- Schedule generation: hundreds of generated schedules for 5 and 6 players
+- Schedule generation: hundreds of generated schedules for 5 to 8 players
   are checked against every rule in Section 12, and tampered schedules are
   rejected.
 - Score validation, standings, win rate, names, emails and dates.
@@ -989,7 +1187,8 @@ npm run dev
   email limit, the per-network limit, codes and passwords stored only in a
   one-way form, saving a result and opening the next match as one step, the
   version check, match order and playing a match later, administrator-only
-  actions, merging and the last administrator.
+  actions, merging and the last administrator, and the waiting list moving
+  up.
 - Every English message exists in Chinese with the same placeholders.
 - `npm run test:unit` runs them.
 
@@ -1005,7 +1204,7 @@ catches pull requests that pass alone but break together.
 ### 22.1 Login and Accounts
 
 - [ ] A new email receives a code, and entering it creates the account; there
-  is no separate sign-up form.
+  is no separate registration form.
 - [ ] Codes expire after 10 minutes, work once, and stop working after 5 wrong
   entries.
 - [ ] A new code cannot be requested within 60 seconds, and no email receives
@@ -1078,7 +1277,17 @@ catches pull requests that pass alone but break together.
   row.
 - [ ] Repeated teammate pairs do not play back to back.
 
-### 22.7 Session Flow
+### 22.7 Seven- and Eight-Player Schedules
+
+- [ ] Selecting exactly seven players generates exactly seven matches, and
+  each player appears exactly four times.
+- [ ] Selecting exactly eight players generates exactly eight matches, and
+  each player appears exactly four times.
+- [ ] No pair is teammates more than once.
+- [ ] No player sits out more than two matches in a row or plays more than
+  three in a row.
+
+### 22.8 Session Flow
 
 - [ ] The administrator can review all generated matches before starting.
 - [ ] The administrator can regenerate only before confirming the schedule.
@@ -1109,7 +1318,33 @@ catches pull requests that pass alone but break together.
 - [ ] While a session is active, Home shows the current match to
   administrators and other members, and the next match to its players.
 
-### 22.8 Scores
+### 22.9 Sign-ups
+
+- [ ] An administrator can open a sign-up with a date, start and end time,
+  venue, 5 to 8 spots, and a deadline that is filled in as 2 hours before the
+  start.
+- [ ] A member can sign up from Home or the sign-up's page; when the list is
+  full, they join the waiting list instead.
+- [ ] After the deadline, members cannot sign up or join the waiting list.
+- [ ] A member can cancel until the start time, and the first player on the
+  waiting list then moves up.
+- [ ] Members sign up and cancel only for themselves.
+- [ ] An administrator can add any active player, including one without an
+  account, and remove anyone, at any time.
+- [ ] Reducing the spots moves the players who signed up last to the
+  waiting list; adding spots moves the waiting list up.
+- [ ] A player who leaves, is removed or is deactivated is taken off
+  sign-ups whose start time has not passed.
+- [ ] Two members signing up for the last spot at once: one gets it and the
+  other is on the waiting list.
+- [ ] `Copy for WeChat` copies the sign-up, its list, its waiting list and its
+  link as text in the user's language.
+- [ ] `Copy to Next Week` creates the same sign-up 7 days later with an empty
+  list.
+- [ ] `Start Session` opens `New Session` with the sign-up's date and the
+  players on the list selected, not the waiting list.
+
+### 22.10 Scores
 
 - [ ] Only administrators of the club can save or edit final scores.
 - [ ] Equal scores and invalid values are rejected.
@@ -1126,7 +1361,7 @@ catches pull requests that pass alone but break together.
 - [ ] A session page opened before a new version is deployed still saves
   scores after it.
 
-### 22.9 History and Standings
+### 22.11 History and Standings
 
 - [ ] `My History` lists only the player's finished matches in the current
   club, newest first, 20 at a time.
@@ -1138,7 +1373,7 @@ catches pull requests that pass alone but break together.
 - [ ] Players are ranked by wins, then point difference; equal players share
   a rank.
 
-### 22.10 Language and Device
+### 22.12 Language and Device
 
 - [ ] Every screen, message and email is available in English and Chinese.
 - [ ] An unexpected failure shows an error page in the user's language with
@@ -1150,7 +1385,8 @@ catches pull requests that pass alone but break together.
 
 ## 23. Future Enhancements (Out of Scope)
 
-- Seven or more players
+- Nine or more players
+- Repeating sign-ups every week automatically
 - Multiple courts
 - Dynamic rotation after late arrivals, early departures or injuries
 - Player skill levels and balanced teams

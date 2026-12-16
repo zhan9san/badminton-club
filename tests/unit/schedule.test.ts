@@ -3,6 +3,8 @@ import { generateSchedule, validateSchedule, type ScheduledMatch } from '@/lib/d
 
 const FIVE = ['jack', 'amy', 'kevin', 'tony', 'wang']
 const SIX = [...FIVE, 'zhe']
+const SEVEN = [...SIX, 'li']
+const EIGHT = [...SEVEN, 'ming']
 
 function seeded(seed: number) {
   let state = seed
@@ -10,6 +12,21 @@ function seeded(seed: number) {
     state = (state * 1664525 + 1013904223) % 4294967296
     return state / 4294967296
   }
+}
+
+function longestRuns(matches: ScheduledMatch[], id: string) {
+  let resting = 0
+  let playing = 0
+  let rest = 0
+  let play = 0
+  for (const m of matches) {
+    const plays = [...m.teamA, ...m.teamB].includes(id)
+    resting = plays ? 0 : resting + 1
+    playing = plays ? playing + 1 : 0
+    rest = Math.max(rest, resting)
+    play = Math.max(play, playing)
+  }
+  return { rest, play }
 }
 
 function teammateCounts(matches: ScheduledMatch[]) {
@@ -74,6 +91,35 @@ describe('schedule', () => {
     }
   })
 
+  test.each([
+    [7, SEVEN, 14],
+    [8, EIGHT, 16],
+  ])('%i players: as many matches, 4 appearances each, never the same teammate twice', (count, players, pairs) => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const matches = generateSchedule(players, seeded(seed))
+      expect(matches).toHaveLength(count)
+      for (const id of players) expect(matches.filter((m) => [...m.teamA, ...m.teamB].includes(id))).toHaveLength(4)
+      const counts = teammateCounts(matches)
+      expect(counts.size).toBe(pairs)
+      expect([...counts.values()].every((c) => c === 1)).toBe(true)
+      expect(validateSchedule(players, matches)).toEqual({ ok: true, errors: [] })
+    }
+  })
+
+  test.each([
+    [7, SEVEN],
+    [8, EIGHT],
+  ])('%i players: nobody sits out more than two in a row or plays more than three in a row', (_, players) => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const matches = generateSchedule(players, seeded(seed))
+      for (const id of players) {
+        const { rest, play } = longestRuns(matches, id)
+        expect(rest).toBeLessThanOrEqual(2)
+        expect(play).toBeLessThanOrEqual(3)
+      }
+    }
+  })
+
   test('regenerating gives different schedules', () => {
     const random = seeded(7)
     const seen = new Set<string>()
@@ -83,7 +129,7 @@ describe('schedule', () => {
 
   test('rejects unsupported player counts and duplicates', () => {
     expect(() => generateSchedule(FIVE.slice(0, 4))).toThrow()
-    expect(() => generateSchedule([...SIX, 'li'])).toThrow()
+    expect(() => generateSchedule([...EIGHT, 'hui'])).toThrow()
     expect(() => generateSchedule(['a', 'a', 'b', 'c', 'd'])).toThrow()
   })
 
@@ -99,6 +145,29 @@ describe('schedule', () => {
     duplicate[0].teamB[0] = duplicate[0].teamA[0]
     expect(validateSchedule(SIX, duplicate).ok).toBe(false)
     expect(validateSchedule(SIX, 'not a schedule').ok).toBe(false)
+  })
+
+  test('the validator rejects a seven-player schedule with a repeated teammate pair', () => {
+    const m = generateSchedule(SEVEN, seeded(5))
+    const [a, b] = m[0].teamA
+    // Re-split a later match where a and b are opponents so they team up again.
+    const j = m.findIndex((x) => (x.teamA.includes(a) && x.teamB.includes(b)) || (x.teamA.includes(b) && x.teamB.includes(a)))
+    const others = [...m[j].teamA, ...m[j].teamB].filter((id) => id !== a && id !== b) as [string, string]
+    const repeated = clone(m)
+    repeated[j] = { teamA: [a, b], teamB: others }
+    const check = validateSchedule(SEVEN, repeated)
+    expect(check.ok).toBe(false)
+    expect(check.errors.join(' ')).toContain('at most once')
+  })
+
+  test('the validator rejects an eight-player order where someone sits out three in a row', () => {
+    const m = generateSchedule(EIGHT, seeded(13))
+    const id = EIGHT.find((p) => longestRuns(m, p).rest === 2)!
+    const rests = m.filter((x) => ![...x.teamA, ...x.teamB].includes(id))
+    const plays = m.filter((x) => [...x.teamA, ...x.teamB].includes(id))
+    const reordered = [...rests, ...plays]
+    expect(longestRuns(reordered, id).rest).toBe(4)
+    expect(validateSchedule(EIGHT, reordered).ok).toBe(false)
   })
 
   test('the validator rejects a six-player order where someone sits out twice in a row', () => {

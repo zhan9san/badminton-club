@@ -1,7 +1,7 @@
 import { dateTimeIn, isValidDate } from '@/lib/domain/format'
 import { myNextMatch, playOrder, type MyNext } from '@/lib/domain/homeCard'
 import { MAX_TITLE_LENGTH, validateName } from '@/lib/domain/names'
-import { validateSchedule, formatFor, type ScheduledMatch } from '@/lib/domain/schedule'
+import { validateSchedule, formatFor, playerCountOf, type ScheduledMatch } from '@/lib/domain/schedule'
 import { validateScores, type Side } from '@/lib/domain/scores'
 import { computeStandings, type StandingRow } from '@/lib/domain/standings'
 import { playerNames, requireAdmin, requireMember, pendingRequestCount, type PlayerRow } from './clubs'
@@ -441,7 +441,7 @@ export function listSessions(ctx: Ctx, accountId: string, clubId: string, page: 
       currentMatchNumber: row.current_match_number,
       matchCount: row.match_count,
       finished: row.finished,
-      playerCount: row.format.startsWith('five') ? 5 : 6,
+      playerCount: playerCountOf(row.format),
     })),
   }
 }
