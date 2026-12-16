@@ -9,6 +9,9 @@
 # committed are not shipped, and a running `npm run dev` is left alone.
 # HEAD must have passed CI on main (waits while that run starts or runs). Needs the
 # GitHub CLI (gh). In an emergency, DEPLOY_WITHOUT_CI=1 skips the check.
+# Every build uses the same server-actions key, kept on this laptop in
+# ~/.config/xiti/next-actions-key (made on first use; never commit it), so
+# pages opened before a deploy keep working after it.
 # The previous version stays in /opt/badminton/app.old for a rollback.
 # The database in /var/lib/badminton is kept.
 set -euo pipefail
@@ -69,11 +72,23 @@ check_ci() {
 }
 check_ci
 
+# Next.js names each server action (Save, Join, ...) using this key, and makes a new
+# random one per build when none is given. A page opened before a deploy then sends
+# names the new version does not know, and its next tap fails. The key also seals
+# values that pages send back, so it must stay secret.
+KEY_FILE="${ACTIONS_KEY_FILE:-$HOME/.config/xiti/next-actions-key}"
+if [ ! -s "$KEY_FILE" ]; then
+  mkdir -p "$(dirname "$KEY_FILE")"
+  (umask 077 && openssl rand -base64 32 >"$KEY_FILE")
+  echo "Note: made a new server-actions key in $KEY_FILE. Pages open now need a reload once."
+fi
+
 echo "== Build commit $COMMIT"
 mkdir "$STAGE/src" "$STAGE/out"
 git -C "$ROOT" archive HEAD | tar -x -C "$STAGE/src"
 if ! (cd "$STAGE/src" && npm ci --ignore-scripts --no-audit --no-fund >"$STAGE/build.log" 2>&1 &&
-  NEXT_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 npx next build >>"$STAGE/build.log" 2>&1); then
+  NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat "$KEY_FILE")" NEXT_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 \
+    npx next build >>"$STAGE/build.log" 2>&1); then
   tail -n 40 "$STAGE/build.log"
   exit 1
 fi

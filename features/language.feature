@@ -25,6 +25,18 @@ Feature: Language and phone screens
     And I request a login code for "Wei"
     Then the latest email to "Wei" contains "羽毛球俱乐部验证码"
 
+  @first-visit
+  Scenario: A page that fails shows an error page in the reader's language, with a reload
+    When I open the login page
+    And the connection drops
+    And I click "English"
+    Then I see "出了点问题"
+    And I do not see "This page couldn't load"
+    When the connection comes back
+    And I click "刷新页面"
+    Then I see the login page
+    And I see "发送验证码"
+
   Scenario: Switching language from the menu changes the account's language
     Given I am logged in as "Amy"
     When I open my account page

@@ -1,5 +1,6 @@
 'use client'
 
+import { unstable_rethrow } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { confirmSessionAction, quickAddPlayerAction } from '@/app/actions/sessions'
 import { useT } from '@/components/I18nProvider'
@@ -26,6 +27,18 @@ export function NewSession({ clubId, players: initial, today }: { clubId: string
   const names = Object.fromEntries(players.map((p) => [p.id, p.name]))
   const format = formatFor(selected.length)
 
+  // A failed request (no connection, the app restarting for an update) shows a message
+  // instead of an error page, so the draft stays on screen for another try.
+  async function reach<T>(call: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await call()
+    } catch (failure) {
+      unstable_rethrow(failure)
+      console.error(failure)
+      setError(t('common.failed'))
+    }
+  }
+
   function toggle(id: string) {
     setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
   }
@@ -33,7 +46,8 @@ export function NewSession({ clubId, players: initial, today }: { clubId: string
   function addPlayer() {
     setError(null)
     startTransition(async () => {
-      const result = await quickAddPlayerAction(clubId, newName)
+      const result = await reach(() => quickAddPlayerAction(clubId, newName))
+      if (!result) return
       if (result.error) return setError(result.error)
       const player = result.data as Player
       setPlayers((current) => [...current, player].sort((a, b) => a.name.localeCompare(b.name)))
@@ -54,7 +68,7 @@ export function NewSession({ clubId, players: initial, today }: { clubId: string
     if (!schedule) return
     setError(null)
     startTransition(async () => {
-      const result = await confirmSessionAction(clubId, { title, date, playerIds: selected, schedule })
+      const result = await reach(() => confirmSessionAction(clubId, { title, date, playerIds: selected, schedule }))
       if (result?.error) setError(result.error)
     })
   }

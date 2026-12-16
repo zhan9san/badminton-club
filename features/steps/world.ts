@@ -21,6 +21,8 @@ export interface Account {
 export class World {
   readonly runId = randomBytes(4).toString('hex')
   offset = 0
+  /** The browser has no connection, so a tap sends nothing to wait for. */
+  offline = false
   readonly clubs = new Map<string, { id: string; admin: string }>()
   readonly sessions = new Map<string, { id: string; clubId: string }>()
   readonly others = new Map<string, Page>()

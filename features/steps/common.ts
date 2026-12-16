@@ -82,8 +82,18 @@ When('I click {string}', async ({ world }, name: string) => {
     const form = el.closest('form')
     return !form?.hasAttribute('data-confirm') || !!el.closest('[role="alertdialog"]')
   })
-  if (sends) await submit(world.page, () => target.click())
+  if (sends && !world.offline) await submit(world.page, () => target.click())
   else await target.click()
+})
+
+When('the connection drops', async ({ world }) => {
+  world.offline = true
+  await world.page.context().setOffline(true)
+})
+
+When('the connection comes back', async ({ world }) => {
+  world.offline = false
+  await world.page.context().setOffline(false)
 })
 
 When('I confirm', async ({ world }) => {

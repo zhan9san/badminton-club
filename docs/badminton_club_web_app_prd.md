@@ -836,6 +836,17 @@ currently saved score before it is replaced.
 - Merging, linking an account to a player, and removing a member each succeed
   or fail as a whole.
 
+### 17.4 Lost Connection and Updates
+
+- If a tap cannot reach the server, because the phone lost its connection or
+  the app is restarting for an update, nothing is saved. The screen says so in
+  the user's language and keeps what was entered, such as the picked score or
+  the draft schedule, so tapping again sends it.
+- Pages that were open before a new version is deployed keep working after
+  it.
+- Any other unexpected failure shows a page in the user's language with a
+  button to reload, instead of a technical error page.
+
 ## 18. Platform, Hosting and Cost
 
 ### 18.1 Hosting
@@ -1048,6 +1059,8 @@ catches pull requests that pass alone but break together.
 - [ ] The administrator can review all generated matches before starting.
 - [ ] The administrator can regenerate only before confirming the schedule.
 - [ ] Nothing is saved before `Confirm and Start`.
+- [ ] If `Confirm and Start` cannot reach the server, the draft stays on
+  screen and tapping again starts the session.
 - [ ] The app shows the current match and match number.
 - [ ] The app does not display resting players.
 - [ ] Matches are scored in order from the pre-generated schedule.
@@ -1072,6 +1085,10 @@ catches pull requests that pass alone but break together.
 - [ ] Score wheels are labeled with player names; `Team A` and `Team B` never
   appear.
 - [ ] Saving a result and advancing the session succeed or fail together.
+- [ ] If a save cannot reach the server, the wheels keep the picked score and
+  tapping again saves it.
+- [ ] A session page opened before a new version is deployed still saves
+  scores after it.
 
 ### 22.9 History and Standings
 
@@ -1088,6 +1105,8 @@ catches pull requests that pass alone but break together.
 ### 22.10 Language and Device
 
 - [ ] Every screen, message and email is available in English and Chinese.
+- [ ] An unexpected failure shows an error page in the user's language with
+  a button to reload.
 - [ ] The first visit shows Simplified Chinese, and the chosen language is
   saved to the account.
 - [ ] Every screen works on a phone 360 pixels wide without sideways

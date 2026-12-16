@@ -15,6 +15,7 @@ export const zh: Record<keyof typeof en, string> = {
   'common.vs': 'vs',
   'common.saved': '已保存。',
   'common.working': '处理中…',
+  'common.failed': '操作没有成功。请检查网络后再点一次；如果一直不行，请刷新页面。',
 
   'menu.home': '首页',
   'menu.account': '账号',
@@ -248,6 +249,9 @@ export const zh: Record<keyof typeof en, string> = {
 
   'notFound.title': '页面不存在',
   'notFound.home': '返回首页',
+  'error.title': '出了点问题',
+  'error.text': '可能是网络断了，或者应用刚刚更新。请刷新页面后继续。',
+  'error.reload': '刷新页面',
   'error.generic': '出错了，请重试。',
 
   'email.invalid': '请输入有效的邮箱地址。',
