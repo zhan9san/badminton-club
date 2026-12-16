@@ -22,6 +22,19 @@ Feature: Session flow
     Then I see "Current: Match 1/9"
     And club "Wed" has 1 session
 
+  Scenario: Confirming without a connection keeps the draft for another try
+    When I start a new session "Week 1" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And I click "Generate Full Schedule"
+    And the connection drops
+    And I click "Confirm and Start"
+    Then I see the error "That did not go through. Check your connection and tap again."
+    And the schedule has 9 matches
+    And club "Wed" has 0 sessions
+    When the connection comes back
+    And I click "Confirm and Start"
+    Then I see "Current: Match 1/9"
+    And club "Wed" has 1 session
+
   Scenario: Leaving the review screen discards the draft
     When I start a new session "Week 1" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
     And I click "Generate Full Schedule"

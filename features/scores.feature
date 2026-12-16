@@ -35,6 +35,17 @@ Feature: Scores and standings
     And I click "Save Result and Open Next Match"
     Then match 1 of session "Week 1" is saved as 21:19
 
+  Scenario: Saving without a connection keeps the picked score for another tap
+    When I open the session "Week 1"
+    And I tap 15 on the score wheel of "Kevin + Tony"
+    And the connection drops
+    And I click "Save Result and Open Next Match"
+    Then I see the error "That did not go through. Check your connection and tap again."
+    And the score wheels show 21 and 15
+    When the connection comes back
+    And I click "Save Result and Open Next Match"
+    Then match 1 of session "Week 1" is saved as 21:15
+
   Scenario: Saving the wheels unchanged is refused, because equal scores are not allowed
     When I open the session "Week 1"
     And I click "Save Result and Open Next Match"

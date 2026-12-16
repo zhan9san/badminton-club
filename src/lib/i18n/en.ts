@@ -13,6 +13,7 @@ export const en = {
   'common.vs': 'vs',
   'common.saved': 'Saved.',
   'common.working': 'Working…',
+  'common.failed': 'That did not go through. Check your connection and tap again. If it keeps failing, reload the page.',
 
   'menu.home': 'Home',
   'menu.account': 'Account',
@@ -246,6 +247,9 @@ export const en = {
 
   'notFound.title': 'Page not found',
   'notFound.home': 'Go to Home',
+  'error.title': 'Something went wrong',
+  'error.text': 'The connection may have dropped, or the app was just updated. Reload the page to continue.',
+  'error.reload': 'Reload Page',
   'error.generic': 'Something went wrong. Please try again.',
 
   'email.invalid': 'Enter a valid email address.',

@@ -1,5 +1,6 @@
 'use client'
 
+import { unstable_rethrow } from 'next/navigation'
 import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from 'react'
 import type { ActionState } from '@/lib/server/web'
 import { useT } from './I18nProvider'
@@ -43,7 +44,17 @@ export function ActionForm({
   function submit() {
     const data = new FormData(formRef.current!)
     startTransition(async () => {
-      const result = (await action(state, data)) ?? {}
+      let result: ActionState
+      try {
+        result = (await action(state, data)) ?? {}
+      } catch (error) {
+        // The request failed: no connection, the app restarting for an update, or a page
+        // older than the running version. Say so and keep what was entered, so a second
+        // tap can send it. Redirects and "not found" are errors too, and go through.
+        unstable_rethrow(error)
+        console.error(error)
+        result = { error: t('common.failed') }
+      }
       const handled = onDone?.(result)
       setState(handled ? null : result)
       if (resetOnSuccess && !result.error) formRef.current?.reset()
