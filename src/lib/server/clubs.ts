@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { isValidEmail, normalizeEmail } from '@/lib/domain/email'
-import { isValidTimeZone } from '@/lib/domain/format'
+import { dateTimeIn, isValidTimeZone } from '@/lib/domain/format'
 import { MAX_TITLE_LENGTH, validateName } from '@/lib/domain/names'
 import type { Viewer } from './auth'
 import type { Ctx } from './context'
@@ -570,6 +570,7 @@ export function setPlayerActive(ctx: Ctx, accountId: string, playerId: string, a
       throw new AppError('name.taken', { name: player.display_name })
     }
     run(ctx.db, 'UPDATE players SET active = ?, updated_at = ? WHERE id = ?', active ? 1 : 0, ctx.now, playerId)
+    if (!active) dropFromUpcomingSignups(ctx, player)
   })
 }
 
@@ -589,6 +590,7 @@ function unlink(ctx: Ctx, player: PlayerRow) {
   if (player.role === 'admin' && adminCount(ctx, player.club_id) <= 1) throw new AppError('admin.last')
   run(ctx.db, `UPDATE players SET account_id = NULL, role = 'member', updated_at = ? WHERE id = ?`, ctx.now, player.id)
   run(ctx.db, 'UPDATE accounts SET last_club_id = NULL WHERE id = ? AND last_club_id = ?', player.account_id, player.club_id)
+  dropFromUpcomingSignups(ctx, player)
 }
 
 export function removeMember(ctx: Ctx, accountId: string, playerId: string) {
@@ -651,6 +653,7 @@ export function mergePlayers(ctx: Ctx, accountId: string, sourceId: string, targ
     }
     run(ctx.db, 'UPDATE session_players SET player_id = ? WHERE player_id = ?', target.id, source.id)
     run(ctx.db, 'UPDATE match_players SET player_id = ? WHERE player_id = ?', target.id, source.id)
+    mergeSignupEntries(ctx, source.id, target.id)
     for (const column of ['a1', 'a2', 'b1', 'b2']) {
       run(ctx.db, `UPDATE matches SET ${column} = ? WHERE ${column} = ?`, target.id, source.id)
     }
@@ -674,4 +677,45 @@ export function activePlayers(ctx: Ctx, accountId: string, clubId: string) {
     `SELECT id, display_name AS name FROM players WHERE club_id = ? AND active = 1 ORDER BY display_name COLLATE NOCASE`,
     clubId,
   )
+}
+
+// ---------- Sign-ups of players who leave or are merged ----------
+
+// Takes a player off every sign-up of their club whose start time has not passed.
+export function dropFromUpcomingSignups(ctx: Ctx, player: PlayerRow) {
+  const club = clubById(ctx, player.club_id)
+  if (!club) return
+  run(
+    ctx.db,
+    `DELETE FROM signup_entries WHERE player_id = ? AND signup_id IN
+       (SELECT id FROM signups WHERE club_id = ? AND (date || ' ' || start_time) > ?)`,
+    player.id,
+    club.id,
+    dateTimeIn(club.time_zone, ctx.now),
+  )
+}
+
+// Moves a merged player's sign-ups to the target; where both were on one, the earlier entry stays.
+export function mergeSignupEntries(ctx: Ctx, sourceId: string, targetId: string) {
+  const entries = all<{ signup_id: string; seq: number }>(
+    ctx.db,
+    'SELECT signup_id, seq FROM signup_entries WHERE player_id = ?',
+    sourceId,
+  )
+  for (const entry of entries) {
+    const target = get<{ seq: number }>(
+      ctx.db,
+      'SELECT seq FROM signup_entries WHERE signup_id = ? AND player_id = ?',
+      entry.signup_id,
+      targetId,
+    )
+    if (target) {
+      if (entry.seq < target.seq) {
+        run(ctx.db, 'UPDATE signup_entries SET seq = ? WHERE signup_id = ? AND player_id = ?', entry.seq, entry.signup_id, targetId)
+      }
+      run(ctx.db, 'DELETE FROM signup_entries WHERE signup_id = ? AND player_id = ?', entry.signup_id, sourceId)
+    } else {
+      run(ctx.db, 'UPDATE signup_entries SET player_id = ? WHERE signup_id = ? AND player_id = ?', targetId, entry.signup_id, sourceId)
+    }
+  }
 }

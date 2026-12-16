@@ -866,8 +866,10 @@ Waiting list
 [ Copy for WeChat ]
 ```
 
-Administrators also see `+ Add player`, `Remove` next to each name, `Edit`,
-`Copy to Next Week` and `Delete`, and on the sign-up's date `Start Session`.
+Administrators also see `Add a player`, `Remove` next to each name, `Edit`,
+`Copy to Next Week` and `Delete Sign-up`, and on the sign-up's date
+`Start Session`. The link is a short one, such as
+`https://bm.xiti.fyi/s/…`, which opens the sign-up after logging in.
 
 `Copy for WeChat` text:
 

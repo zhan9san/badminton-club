@@ -1,0 +1,198 @@
+Feature: Sign-ups
+  Members put their names down for a time the club plays, instead of in the group chat.
+
+  Background:
+    Given a club "Wed" with admin "Jack"
+    And the club "Wed" has players "Wang, Zhe, Tony, Li"
+    And "Amy" is a member of club "Wed"
+
+  Scenario: An admin opens a sign-up; the deadline follows the start time until it is set by hand
+    Given I am logged in as "Jack"
+    When I open the sign-ups page of club "Wed"
+    And I click "New Sign-up"
+    Then the "Date" field is the date in 0 days
+    And the "Start time" field is "19:00"
+    And the "End time" field is "21:00"
+    And the "Spots" field is "8"
+    When I fill "Date" with the date in 1 days
+    And I fill "Start time" with "12:00"
+    And I fill "End time" with "14:00"
+    And I fill "Venue (optional)" with "City Hall"
+    Then the "Sign-up deadline" field is the date in 1 days at "10:00"
+    When I click "Save"
+    Then I see "City Hall"
+    And I see "Sign-up closes"
+    And I see "Nobody has signed up yet."
+    When I open the sign-ups page of club "Wed"
+    And I click "New Sign-up"
+    Then the "Start time" field is "12:00"
+    And the "Venue (optional)" field is "City Hall"
+
+  Scenario: A deadline set by hand stays when the start time changes
+    Given I am logged in as "Jack"
+    When I open the sign-ups page of club "Wed"
+    And I click "New Sign-up"
+    And I fill "Date" with the date in 2 days
+    And I fill "Sign-up deadline" with "2000-01-01T00:00"
+    And I fill "Sign-up deadline" with "2099-01-01T08:00"
+    And I fill "Start time" with "18:00"
+    Then the "Sign-up deadline" field is "2099-01-01T08:00"
+
+  Scenario: A sign-up cannot start in the past
+    Given I am logged in as "Jack"
+    When I open the sign-ups page of club "Wed"
+    And I click "New Sign-up"
+    And I fill "Date" with "2020-01-01"
+    And I click "Save"
+    Then I see the error "Choose today or a later date."
+
+  Scenario: Members sign up from Home; past the spots they join the waiting list, and a cancellation moves it up
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 at "City Hall" with 5 spots
+    And the players "Jack, Wang, Zhe, Tony" signed up for "Thu"
+    And I am logged in as "Amy"
+    When I open the home page of club "Wed"
+    Then I see "City Hall"
+    And I see "Signed up 4/5 · Sign-up closes 17:00"
+    When I click "Sign Up"
+    Then I see "You're signed up"
+    Given the players "Li" signed up for "Thu"
+    When I open the sign-up "Thu"
+    Then the sign-up list is "Jack, Wang, Zhe, Tony, Amy"
+    And the waiting list is "Li"
+    When I click "Cancel My Sign-Up"
+    Then the sign-up list is "Jack, Wang, Zhe, Tony, Li"
+    And there is no waiting list
+    When I click "Join Waiting List"
+    Then I see "You're #1 on the waiting list"
+    And the waiting list is "Amy"
+
+  Scenario: After the deadline members cannot sign up
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And I am logged in as "Amy"
+    And the time is "17:00" on the day of sign-up "Thu"
+    When I open the sign-up "Thu"
+    Then I see "Sign-up closed"
+    And I do not see a "Sign Up" button
+    And I do not see a "Join Waiting List" button
+
+  Scenario: After the deadline a member can still cancel until the start, and the next player moves up
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony, Li" signed up for "Thu"
+    And I am logged in as "Amy"
+    And the time is "18:30" on the day of sign-up "Thu"
+    When I open the sign-up "Thu"
+    And I click "Cancel My Sign-Up"
+    Then the sign-up list is "Jack, Wang, Zhe, Tony, Li"
+
+  Scenario: Once a sign-up starts, members can no longer change the list
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Amy" signed up for "Thu"
+    And I am logged in as "Amy"
+    And the time is "19:00" on the day of sign-up "Thu"
+    When I open the sign-up "Thu"
+    Then I see "You're signed up"
+    And I do not see a "Cancel My Sign-Up" button
+
+  Scenario: An admin adds a player without an account and removes one, after the deadline too
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Amy" signed up for "Thu"
+    And I am logged in as "Jack"
+    And the time is "18:00" on the day of sign-up "Thu"
+    When I open the sign-up "Thu"
+    And I choose "Wang" in "Add a player"
+    And I click "Add"
+    Then the sign-up list is "Amy, Wang"
+    When I click "Remove Amy"
+    Then the sign-up list is "Wang"
+
+  Scenario: Members only see their own Sign Up and Cancel, not the admin's tools
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Wang" signed up for "Thu"
+    And I am logged in as "Amy"
+    When I open the sign-up "Thu"
+    Then I do not see a "Remove Wang" button
+    And I do not see a "Delete Sign-up" button
+    And I do not see a "Copy to Next Week" button
+
+  Scenario: Fewer spots move the latest sign-ups to the waiting list
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 6 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony, Li" signed up for "Thu"
+    And I am logged in as "Jack"
+    When I open the sign-up "Thu"
+    And I click "Edit"
+    And I choose "5" in "Spots"
+    And I click "Save"
+    Then the sign-up list is "Jack, Amy, Wang, Zhe, Tony"
+    And the waiting list is "Li"
+
+  Scenario: A player who is deactivated comes off sign-ups that have not started
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Amy, Wang" signed up for "Thu"
+    And the player "Wang" of club "Wed" is deactivated
+    And I am logged in as "Jack"
+    When I open the sign-up "Thu"
+    Then the sign-up list is "Amy"
+
+  Scenario: Copy for WeChat copies the sign-up with its list and link
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Wang" signed up for "Thu"
+    And I am logged in as "Amy"
+    And the browser may use the clipboard
+    When I open the sign-up "Thu"
+    And I click "Copy for WeChat"
+    Then I see "Copied"
+    And the copied text lists "Jack, Wang" and links to sign-up "Thu"
+
+  Scenario: Copy to Next Week makes the same sign-up 7 days later with an empty list
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Amy" signed up for "Thu"
+    And I am logged in as "Jack"
+    When I open the sign-up "Thu"
+    And I click "Copy to Next Week"
+    Then I see the date in 8 days
+    And I see "Nobody has signed up yet."
+
+  Scenario: An admin deletes a sign-up after confirming
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Amy" signed up for "Thu"
+    And I am logged in as "Jack"
+    When I open the sign-up "Thu"
+    And I click "Delete Sign-up"
+    Then I see "Its list of 1 players is deleted too."
+    When I confirm
+    Then I see "No sign-ups yet."
+
+  Scenario: On the day, Start Session opens New Session with the players on the list, not those waiting
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony, Li" signed up for "Today"
+    And I am logged in as "Jack"
+    And the time is "18:00" on the day of sign-up "Today"
+    When I open the home page of club "Wed"
+    And I click "Start Session"
+    Then only the players "Jack, Amy, Wang, Zhe, Tony" are ticked
+    And the "Date" field is the date of sign-up "Today"
+
+  Scenario: Start Session is offered only on the sign-up's date
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And I am logged in as "Jack"
+    When I open the sign-up "Thu"
+    Then I do not see a "Start Session" button
+
+  Scenario: The shared link opens the sign-up for a member
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And I am logged in as "Amy"
+    When I open the shared link of sign-up "Thu"
+    Then I see "Signed up 0/5"
+
+  Scenario: The shared link asks someone who is not logged in to log in first
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    When I open the shared link of sign-up "Thu"
+    Then I see the login page
+
+  Scenario: Someone outside the club sees only the club's name from the shared link
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And an account "Lily"
+    And I am logged in as "Lily"
+    When I open the shared link of sign-up "Thu"
+    Then I see "This sign-up is for members of Wed."
+    And I do not see "Signed up"

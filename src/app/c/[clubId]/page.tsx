@@ -2,8 +2,10 @@ import Link from 'next/link'
 import { cx, ui } from '@/components/ui'
 import { orNotFound } from '@/lib/server/pages'
 import { clubHome, type HomeCard } from '@/lib/server/sessions'
+import { homeSignups } from '@/lib/server/signups'
 import { getCtx, getT, requireViewer } from '@/lib/server/web'
 import type { Translate } from '@/lib/i18n/messages'
+import { SignupActions, signupHeading } from './signups/SignupActions'
 
 function cardLines(card: HomeCard, isAdmin: boolean, t: Translate): string[] {
   const total = card.matchCount
@@ -28,6 +30,7 @@ export default async function ClubHomePage({ params }: { params: Promise<{ clubI
   const { t } = await getT()
   const ctx = await getCtx()
   const home = orNotFound(() => clubHome(ctx, viewer.accountId, clubId))
+  const signups = homeSignups(ctx, viewer.accountId, clubId)
   const isAdmin = home.me.role === 'admin'
   const base = `/c/${clubId}`
 
@@ -48,6 +51,19 @@ export default async function ClubHomePage({ params }: { params: Promise<{ clubI
           {isAdmin && <p className="mt-2 text-sm underline">{t('card.enterScore')}</p>}
         </Link>
       ))}
+      {signups.signups.map((signup) => (
+        <section key={signup.id} className={cx(ui.card, 'mb-3')} data-testid="signup-card">
+          <Link href={`${base}/signups/${signup.id}`} className="block">
+            <p className="font-semibold">{signupHeading(signup, t)}</p>
+            <p className={cx(ui.muted, 'mt-1')}>
+              {t('signup.count', { count: signup.list.length, spots: signup.spots })}
+              {signup.waiting.length > 0 && ` · ${t('signup.waitingCount', { count: signup.waiting.length })}`}
+              {signup.phase === 'open' && ` · ${t('signup.closes', { time: signup.deadlineLabel })}`}
+            </p>
+          </Link>
+          <SignupActions signup={signup} mine={signup.mine} meActive={signups.meActive} isAdmin={isAdmin} t={t} />
+        </section>
+      ))}
       {isAdmin && home.pendingRequests > 0 && (
         <Link href={`${base}/members`} className="mb-3 block rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
           {t('home.joinRequests', { count: home.pendingRequests })}
@@ -59,6 +75,9 @@ export default async function ClubHomePage({ params }: { params: Promise<{ clubI
         </Link>
         <Link href={`${base}/history`} className={ui.row}>
           {t('home.myHistory')} <span aria-hidden>›</span>
+        </Link>
+        <Link href={`${base}/signups`} className={ui.row}>
+          {t('home.signups')} <span aria-hidden>›</span>
         </Link>
         <Link href={`${base}/sessions`} className={ui.row}>
           {t('home.sessions')} <span aria-hidden>›</span>

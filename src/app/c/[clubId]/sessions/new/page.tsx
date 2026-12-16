@@ -11,22 +11,24 @@ export default async function NewSessionPage({
   searchParams,
 }: {
   params: Promise<{ clubId: string }>
-  searchParams: Promise<{ from?: string }>
+  searchParams: Promise<{ from?: string; signup?: string }>
 }) {
   const { clubId } = await params
-  // Play Again links here with the finished session, to start with the same players.
-  const { from } = await searchParams
+  // Play Again links here with the finished session, to start with the same players, and
+  // Start Session with a sign-up, to start with the players on its list.
+  const { from, signup } = await searchParams
   const viewer = await requireViewer()
   const ctx = await getCtx()
   const { club } = orNotFound(() => requireAdmin(ctx, viewer.accountId, clubId))
   const players = activePlayers(ctx, viewer.accountId, clubId)
-  const start = newSessionStart(ctx, viewer.accountId, clubId, typeof from === 'string' ? from : undefined)
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
+  const start = newSessionStart(ctx, viewer.accountId, clubId, text(from), text(signup))
   return (
     <main className={ui.page}>
       <NewSession
         clubId={clubId}
         players={players}
-        today={todayIn(club.time_zone, ctx.now)}
+        today={start.date ?? todayIn(club.time_zone, ctx.now)}
         titlesByDate={start.titlesByDate}
         selected={start.selected}
       />
