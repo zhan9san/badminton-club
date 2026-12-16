@@ -7,6 +7,7 @@ import { config } from './config'
 import type { Ctx } from './context'
 import { getDb } from './db'
 import { isAppError } from './errors'
+import { endExpiredSessions } from './sessions'
 
 export const SESSION_COOKIE = 'bc_session'
 export const LANG_COOKIE = 'bc_lang'
@@ -29,7 +30,16 @@ export const getCtx = cache(async (): Promise<Ctx> => {
 
 export const getViewer = cache(async (): Promise<Viewer | null> => {
   const ctx = await getCtx()
-  return resolveViewer(ctx, (await cookies()).get(SESSION_COOKIE)?.value)
+  const viewer = resolveViewer(ctx, (await cookies()).get(SESSION_COOKIE)?.value)
+  // Before a member's page or action reads a session, end those of their clubs whose time is up.
+  if (viewer) {
+    try {
+      endExpiredSessions(ctx, viewer.accountId)
+    } catch (error) {
+      console.error('Could not end expired sessions', error)
+    }
+  }
+  return viewer
 })
 
 export async function requireViewer(next?: string): Promise<Viewer> {

@@ -38,6 +38,7 @@ export default async function SessionPage({ params }: { params: Promise<{ clubId
       <p className={cx(ui.muted, 'mb-1')}>
         {session.date} · {t('format.summary', { players: session.playerCount, matches: session.matchCount })}
       </p>
+      {session.endsAt && <p className={cx(ui.muted, 'mb-1')}>{t('session.endsAt', { time: session.endsAt })}</p>}
       {isAdmin && <EditSession sessionId={session.id} title={session.title} date={session.date} />}
 
       <section className={cx(ui.card, 'mt-4')} data-testid="current-match">
@@ -49,7 +50,9 @@ export default async function SessionPage({ params }: { params: Promise<{ clubId
             </p>
           </>
         ) : (
-          <p className="font-semibold">{t('session.completedNote')}</p>
+          <p className="font-semibold">
+            {t(session.endedAutomatically ? 'session.endedAutomatically' : 'session.completedNote')}
+          </p>
         )}
         {isAdmin && (
           <div className="mt-4">

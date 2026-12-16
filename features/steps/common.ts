@@ -154,8 +154,8 @@ Then('I see the email of {string}', async ({ world }, alias: string) => {
 
 // ---------- Time ----------
 
-When(/^(\d+) (seconds?|minutes?|days?) pass$/, async ({ world }, amount: string, unit: string) => {
-  const ms = { s: 1000, m: 60_000, d: 86_400_000 }[unit[0] as 's' | 'm' | 'd']
+When(/^(\d+) (seconds?|minutes?|hours?|days?) pass(?:es)?$/, async ({ world }, amount: string, unit: string) => {
+  const ms = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[unit[0] as 's' | 'm' | 'h' | 'd']
   await world.setClock(world.offset + Number(amount) * ms)
 })
 

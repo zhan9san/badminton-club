@@ -46,6 +46,17 @@ Feature: Scores and standings
     And I click "Save Result and Open Next Match"
     Then match 1 of session "Week 1" is saved as 21:15
 
+  Scenario: Saving on a page left open after the session ended by itself changes nothing and says why
+    Given match 1 of session "Week 1" ended 21:15
+    When I open the session "Week 1"
+    And 12 hours pass
+    And I tap 15 on the score wheel of "Amy + Wang"
+    And I click "Save Result and Open Next Match"
+    Then I see the error "This session has ended, so nothing was changed."
+    And I see "This session ended automatically 12 hours after it started."
+    And session "Week 1" is completed
+    And the session shows 1 matches
+
   Scenario: Saving the wheels unchanged is refused, because equal scores are not allowed
     When I open the session "Week 1"
     And I click "Save Result and Open Next Match"

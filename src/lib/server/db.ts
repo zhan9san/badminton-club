@@ -149,6 +149,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX dev_emails_to ON dev_emails(to_email, id);
   `,
+  // Sessions end by themselves 12 hours after they started; the page says when that happened.
+  `
+  ALTER TABLE sessions ADD COLUMN ended_automatically INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX sessions_active ON sessions(status, created_at);
+  `,
 ]
 
 export function openDb(path: string): Db {

@@ -5,9 +5,11 @@ import type { Ctx } from '@/lib/server/context'
 import { all, get } from '@/lib/server/db'
 import { AppError } from '@/lib/server/errors'
 import {
+  AUTO_END_AFTER,
   confirmSession,
   correctResult,
   deleteSession,
+  endExpiredSessions,
   endSession,
   myHistory,
   postponeMatch,
@@ -248,5 +250,88 @@ describe('play later', () => {
     ).toBe('match.notCurrent')
     expect(code(() => later(ctx, admin.accountId, sessionId, 1))).toBe('match.notCurrent')
     expect(current(ctx, sessionId)).toBe(2)
+  })
+})
+
+describe('automatic end', () => {
+  const after = (ctx: Ctx, ms: number): Ctx => ({ ...ctx, now: ctx.now + ms })
+  const HOUR = AUTO_END_AFTER / 12
+
+  test('an active session says when it ends, in the club time zone', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    // Started 2026-12-15 12:00 UTC, which is 20:00 in Shanghai.
+    expect(sessionDetail(ctx, admin.accountId, sessionId).session).toMatchObject({
+      endsAt: '2026-12-16 08:00',
+      endedAutomatically: false,
+    })
+  })
+
+  test('12 hours after it started, a session ends like End Session, even right after a score', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    const late = after(ctx, 11 * HOUR)
+    saveResult(late, admin.accountId, { matchId: match(ctx, sessionId, 1).id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    expect(endExpiredSessions(after(ctx, AUTO_END_AFTER - 1), admin.accountId)).toBe(0)
+    expect(sessionDetail(ctx, admin.accountId, sessionId).session.status).toBe('active')
+
+    expect(endExpiredSessions(after(ctx, AUTO_END_AFTER), admin.accountId)).toBe(1)
+    const detail = sessionDetail(ctx, admin.accountId, sessionId)
+    expect(detail.session).toMatchObject({
+      status: 'completed',
+      currentMatchNumber: null,
+      endsAt: null,
+      endedAutomatically: true,
+    })
+    expect(detail.matches.map((m) => m.status)).toEqual(['finished'])
+    expect(detail.standingsAfter).toBe(1)
+    expect(endExpiredSessions(after(ctx, AUTO_END_AFTER + HOUR), admin.accountId)).toBe(0)
+  })
+
+  test("only the account's clubs are checked, so other clubs' sessions wait for their own members", () => {
+    const ctx = testCtx()
+    const mine = setup(ctx)
+    const other = setup(ctx)
+    for (const club of [mine, other]) {
+      const first = match(ctx, club.sessionId, 1)
+      saveResult(ctx, club.admin.accountId, { matchId: first.id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    }
+    expect(endExpiredSessions(after(ctx, AUTO_END_AFTER), mine.admin.accountId)).toBe(1)
+    expect(sessionDetail(ctx, other.admin.accountId, other.sessionId).session.status).toBe('active')
+    expect(endExpiredSessions(after(ctx, AUTO_END_AFTER), other.admin.accountId)).toBe(1)
+  })
+
+  test('a session with no finished match is deleted instead', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    endExpiredSessions(after(ctx, AUTO_END_AFTER), admin.accountId)
+    expect(code(() => sessionDetail(ctx, admin.accountId, sessionId))).toBe('session.notFound')
+    expect(all(ctx.db, 'SELECT id FROM matches WHERE session_id = ?', sessionId)).toHaveLength(0)
+  })
+
+  test('a session an admin ended is not marked as ended automatically, and stays as it is', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    saveResult(ctx, admin.accountId, { matchId: match(ctx, sessionId, 1).id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    endSession(ctx, admin.accountId, sessionId)
+    expect(endExpiredSessions(after(ctx, AUTO_END_AFTER), admin.accountId)).toBe(0)
+    expect(sessionDetail(ctx, admin.accountId, sessionId).session).toMatchObject({
+      status: 'completed',
+      endedAutomatically: false,
+    })
+  })
+
+  test('saving or moving a match of a session that ended changes nothing and says why', () => {
+    const ctx = testCtx()
+    const { admin, sessionId } = setup(ctx)
+    saveResult(ctx, admin.accountId, { matchId: match(ctx, sessionId, 1).id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    const second = match(ctx, sessionId, 2)
+    const late = after(ctx, AUTO_END_AFTER)
+    endExpiredSessions(late, admin.accountId)
+    expect(
+      code(() => saveResult(late, admin.accountId, { matchId: second.id, scoreA: 21, scoreB: 10, expectedVersion: 0 })),
+    ).toBe('match.sessionEnded')
+    expect(code(() => postponeMatch(late, admin.accountId, { matchId: second.id }))).toBe('match.sessionEnded')
+    expect(all(ctx.db, 'SELECT id FROM matches WHERE session_id = ?', sessionId)).toHaveLength(1)
   })
 })

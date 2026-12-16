@@ -1,10 +1,10 @@
 import { DataTable } from 'playwright-bdd'
 import type { Locator, Page } from '@playwright/test'
-import { formatWinRate } from '../../src/lib/domain/format'
+import { dateTimeIn, formatWinRate } from '../../src/lib/domain/format'
 import { myNextMatch, playOrder } from '../../src/lib/domain/homeCard'
 import { generateSchedule, type ScheduledMatch } from '../../src/lib/domain/schedule'
 import { all, get } from '../../src/lib/server/db'
-import { confirmSession, saveResult } from '../../src/lib/server/sessions'
+import { AUTO_END_AFTER, confirmSession, saveResult } from '../../src/lib/server/sessions'
 import { Given, Then, When, expect, submit, type World } from './world'
 
 function names(list: string): string[] {
@@ -282,6 +282,16 @@ Then('match {int} of session {string} has no score', async ({ world }, n: number
 
 Then('the session shows {int} matches', async ({ world }, count: number) => {
   await expect(world.page.getByTestId('match-row')).toHaveCount(count)
+})
+
+Then('the page says session {string} ends automatically 12 hours after it started', async ({ world }, title: string) => {
+  const row = get<{ created_at: number; time_zone: string }>(
+    world.ctx().db,
+    'SELECT s.created_at, c.time_zone FROM sessions s JOIN clubs c ON c.id = s.club_id WHERE s.id = ?',
+    world.session(title).id,
+  )!
+  const time = dateTimeIn(row.time_zone, row.created_at + AUTO_END_AFTER)
+  await expect(world.page.getByText(`Ends automatically at ${time}.`, { exact: true })).toBeVisible()
 })
 
 Then('session {string} is completed', async ({ world }, title: string) => {

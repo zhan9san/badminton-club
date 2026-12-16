@@ -1,7 +1,7 @@
 Feature: Session flow
   An administrator creates a session, reviews the schedule, starts it,
   and scores matches in order. A match whose players aren't ready can be
-  played later.
+  played later. A session still open 12 hours after it started ends by itself.
 
   Background:
     Given a club "Wed" with admin "Jack"
@@ -142,3 +142,28 @@ Feature: Session flow
     When I am logged in as "Lily"
     And I open the home page of club "Wed"
     Then I see "Now playing: Week 1 · Match 1/9"
+
+  Scenario: An active session says when it ends by itself
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When I open the session "Week 1"
+    Then the page says session "Week 1" ends automatically 12 hours after it started
+
+  Scenario: A session still open 12 hours after it started ends by itself, and finished matches still count
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And the first 3 matches of session "Week 1" are scored
+    When 11 hours pass
+    And I open the session "Week 1"
+    Then I see "Current: Match 4/9"
+    When 1 hour passes
+    And I open the session "Week 1"
+    Then I see "This session ended automatically 12 hours after it started."
+    And the session shows 3 matches
+    And session "Week 1" is completed
+    And I do not see "Ends automatically"
+
+  Scenario: A session with no scores is deleted 12 hours after it started
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When 12 hours pass
+    And I open the sessions page of club "Wed"
+    Then I see "No sessions yet."
+    And club "Wed" has 0 sessions
