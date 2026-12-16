@@ -417,7 +417,7 @@ may rest twice in a row.
 4. The app shows a confirmation with the saved scores and the new scores.
 5. After confirmation, the score and the winner are updated.
 
-### 10.5 End a Session Early
+### 10.5 End a Session
 
 1. An administrator opens an active session and taps `End Session`.
 2. The app asks for confirmation and shows how many matches are unplayed.
@@ -426,6 +426,15 @@ may rest twice in a row.
 4. Finished matches still count toward standings and personal history.
 5. An active session with no finished matches can instead be deleted after
    confirmation.
+6. Court time often runs out before the last match, and nobody remembers to
+   end the session. A session that is still active 12 hours after
+   `Confirm and Start` ends automatically, in the same way: unplayed matches
+   are removed and finished matches still count. Session Detail then says it
+   ended automatically. A session with no finished matches is deleted
+   instead, because nothing was played.
+7. While a session is active, Session Detail shows when it will end
+   automatically, in the club's time zone. The time cannot be changed;
+   administrators who finish earlier use `End Session`.
 
 ### 10.6 Edit a Session's Name and Date
 
@@ -595,6 +604,7 @@ Match 2: ...
 ```text
 Wednesday Badminton
 6 players · 1 court · doubles · 9 matches
+Ends automatically at 2026-12-17 08:15.
 
 Current: Match 4/9
 Jack + Amy vs Kevin + Tony
@@ -844,6 +854,8 @@ currently saved score before it is replaced.
   the draft schedule, so tapping again sends it.
 - Pages that were open before a new version is deployed keep working after
   it.
+- Saving a score or `Play Later` on a page left open after its session ended
+  changes nothing, and the page says the session has ended.
 - Any other unexpected failure shows a page in the user's language with a
   button to reload, instead of a technical error page.
 
@@ -1070,6 +1082,13 @@ catches pull requests that pass alone but break together.
 - [ ] An administrator can end a session early; unplayed matches are removed
   and finished matches still count.
 - [ ] An active session with no finished matches can be deleted.
+- [ ] A session still active 12 hours after `Confirm and Start` ends
+  automatically: unplayed matches are removed, finished matches still count,
+  and Session Detail says it ended automatically.
+- [ ] A session with no finished matches is deleted 12 hours after
+  `Confirm and Start`.
+- [ ] An active session shows when it will end automatically, in the club's
+  time zone.
 - [ ] While a session is active, Home shows the current match to
   administrators and other members, and the next match to its players.
 

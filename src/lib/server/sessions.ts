@@ -1,15 +1,18 @@
-import { isValidDate } from '@/lib/domain/format'
+import { dateTimeIn, isValidDate } from '@/lib/domain/format'
 import { myNextMatch, playOrder, type MyNext } from '@/lib/domain/homeCard'
 import { MAX_TITLE_LENGTH, validateName } from '@/lib/domain/names'
 import { validateSchedule, formatFor, type ScheduledMatch } from '@/lib/domain/schedule'
 import { validateScores, type Side } from '@/lib/domain/scores'
 import { computeStandings, type StandingRow } from '@/lib/domain/standings'
 import { playerNames, requireAdmin, requireMember, pendingRequestCount, type PlayerRow } from './clubs'
-import type { Ctx } from './context'
+import { MINUTE, type Ctx } from './context'
 import { all, get, newId, run, tx } from './db'
 import { AppError } from './errors'
 
 export const PAGE_SIZE = 20
+
+// How long after `Confirm and Start` a session ends by itself (see endExpiredSessions).
+export const AUTO_END_AFTER = 12 * 60 * MINUTE
 
 export interface SessionRow {
   id: string
@@ -22,6 +25,7 @@ export interface SessionRow {
   created_by: string
   created_at: number
   updated_at: number
+  ended_automatically: number
 }
 
 export interface MatchRow {
@@ -197,7 +201,9 @@ export function editSession(ctx: Ctx, accountId: string, sessionId: string, inpu
 
 function loadMatchForAdmin(ctx: Ctx, accountId: string, matchId: string) {
   const match = get<MatchRow>(ctx.db, 'SELECT * FROM matches WHERE id = ?', matchId)
-  if (!match) throw new AppError('match.notFound')
+  // Unplayed matches are removed only when their session ends. The data keeps the message
+  // on screen while the page refreshes to show the ended session.
+  if (!match) throw new AppError('match.sessionEnded', {}, {})
   requireAdmin(ctx, accountId, match.club_id)
   return match
 }
@@ -325,6 +331,19 @@ function finishedCount(ctx: Ctx, sessionId: string): number {
   )!.n
 }
 
+// Removes the unplayed matches and completes the session; finished matches still count.
+function completeSession(ctx: Ctx, sessionId: string, automatically: boolean) {
+  run(ctx.db, `DELETE FROM matches WHERE session_id = ? AND status <> 'finished'`, sessionId)
+  run(
+    ctx.db,
+    `UPDATE sessions SET status = 'completed', current_match_number = NULL, ended_automatically = ?, updated_at = ?
+     WHERE id = ?`,
+    automatically ? 1 : 0,
+    ctx.now,
+    sessionId,
+  )
+}
+
 export function endSession(ctx: Ctx, accountId: string, sessionId: string) {
   tx(ctx.db, () => {
     const session = sessionById(ctx, sessionId)
@@ -332,14 +351,31 @@ export function endSession(ctx: Ctx, accountId: string, sessionId: string) {
     requireAdmin(ctx, accountId, session.club_id)
     if (session.status !== 'active') throw new AppError('session.notActive')
     if (finishedCount(ctx, sessionId) === 0) throw new AppError('session.noFinished')
-    run(ctx.db, `DELETE FROM matches WHERE session_id = ? AND status <> 'finished'`, sessionId)
-    run(
-      ctx.db,
-      `UPDATE sessions SET status = 'completed', current_match_number = NULL, updated_at = ? WHERE id = ?`,
-      ctx.now,
-      sessionId,
-    )
+    completeSession(ctx, sessionId, false)
   })
+}
+
+// Ends the sessions of the account's clubs that are still active 12 hours after they started,
+// for nights when court time ran out and nobody tapped End Session. Each ends like End Session;
+// one with no finished match is deleted instead, as nothing was played. Runs whenever a member
+// uses the app, before they see any session, so no background job is needed.
+export function endExpiredSessions(ctx: Ctx, accountId: string): number {
+  const due = all<{ id: string }>(
+    ctx.db,
+    `SELECT s.id FROM sessions s JOIN players p ON p.club_id = s.club_id
+     WHERE p.account_id = ? AND s.status = 'active' AND s.created_at <= ?`,
+    accountId,
+    ctx.now - AUTO_END_AFTER,
+  )
+  for (const { id } of due) {
+    tx(ctx.db, () => {
+      // Another request may have ended it in the meantime.
+      if (sessionById(ctx, id)?.status !== 'active') return
+      if (finishedCount(ctx, id) === 0) run(ctx.db, 'DELETE FROM sessions WHERE id = ?', id)
+      else completeSession(ctx, id, true)
+    })
+  }
+  return due.length
 }
 
 export function deleteSession(ctx: Ctx, accountId: string, sessionId: string): string {
@@ -398,6 +434,9 @@ export interface SessionDetail {
     playerCount: number
     matchCount: number
     currentMatchNumber: number | null
+    /** While active: when it ends by itself, as YYYY-MM-DD HH:mm in the club's time zone. */
+    endsAt: string | null
+    endedAutomatically: boolean
   }
   names: Record<string, string>
   players: string[]
@@ -412,8 +451,11 @@ export function sessionDetail(ctx: Ctx, accountId: string, sessionId: string): S
   const session = sessionById(ctx, sessionId)
   if (!session) throw new AppError('session.notFound')
   let me: PlayerRow
+  let timeZone: string
   try {
-    me = requireMember(ctx, accountId, session.club_id).me
+    const member = requireMember(ctx, accountId, session.club_id)
+    me = member.me
+    timeZone = member.club.time_zone
   } catch {
     throw new AppError('session.notFound')
   }
@@ -435,6 +477,8 @@ export function sessionDetail(ctx: Ctx, accountId: string, sessionId: string): S
       playerCount: players.length,
       matchCount: rows.length,
       currentMatchNumber: session.current_match_number,
+      endsAt: session.status === 'active' ? dateTimeIn(timeZone, session.created_at + AUTO_END_AFTER) : null,
+      endedAutomatically: session.ended_automatically === 1,
     },
     names: playerNames(ctx, session.club_id),
     players,
