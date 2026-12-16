@@ -35,7 +35,7 @@ Feature: Players and administrators
   Scenario: Players without accounts can be selected for sessions
     Given the club "Wed" has players "Amy, Kevin, Tony, Wang"
     When I start a new session "Week 1" with players "Jack, Amy, Kevin, Tony, Wang"
-    Then I see "Selected players: 5 (exactly 5 or 6)"
+    Then I see "Selected players: 5 (5 to 8)"
 
   Scenario: A member can rename their own player and no other
     Given "Amy" is a member of club "Wed"

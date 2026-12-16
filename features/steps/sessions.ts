@@ -210,6 +210,27 @@ Then('no player sits out two matches in a row or plays more than three in a row'
   }
 })
 
+Then('no two players are teammates more than once in the schedule', async ({ world }) => {
+  const counts = teammateCounts(await reviewedSchedule(world.page))
+  for (const [pair, list] of counts) expect(list, pair).toHaveLength(1)
+})
+
+Then('no player sits out more than two matches in a row or plays more than three in a row', async ({ world }) => {
+  const matches = await reviewedSchedule(world.page)
+  const players = new Set(matches.flatMap((m) => [...m.teamA, ...m.teamB]))
+  for (const player of players) {
+    let resting = 0
+    let playing = 0
+    for (const m of matches) {
+      const plays = [...m.teamA, ...m.teamB].includes(player)
+      resting = plays ? 0 : resting + 1
+      playing = plays ? playing + 1 : 0
+      expect(resting, `${player} sits out more than two in a row`).toBeLessThanOrEqual(2)
+      expect(playing, `${player} plays more than three in a row`).toBeLessThanOrEqual(3)
+    }
+  }
+})
+
 Then('repeated teammate pairs do not play back to back', async ({ world }) => {
   const counts = teammateCounts(await reviewedSchedule(world.page))
   for (const list of counts.values()) {
