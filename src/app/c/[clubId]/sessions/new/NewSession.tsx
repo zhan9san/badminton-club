@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react'
 import { confirmSessionAction, quickAddPlayerAction } from '@/app/actions/sessions'
 import { useT } from '@/components/I18nProvider'
 import { cx, ui } from '@/components/ui'
+import { suggestTitle } from '@/lib/domain/names'
 import { formatFor, generateSchedule, type ScheduledMatch } from '@/lib/domain/schedule'
 
 interface Player {
@@ -13,12 +14,27 @@ interface Player {
 }
 
 // The draft lives only on this screen until "Confirm and Start".
-export function NewSession({ clubId, players: initial, today }: { clubId: string; players: Player[]; today: string }) {
+export function NewSession({
+  clubId,
+  players: initial,
+  today,
+  titlesByDate,
+  selected: preselected,
+}: {
+  clubId: string
+  players: Player[]
+  today: string
+  titlesByDate: Record<string, string[]>
+  selected: string[]
+}) {
   const { t } = useT()
   const [players, setPlayers] = useState(initial)
-  const [title, setTitle] = useState('')
+  const suggest = (day: string) => suggestTitle(day, titlesByDate[day] ?? [])
+  const [title, setTitle] = useState(() => suggest(today))
+  // The suggested title follows the date until the admin types their own.
+  const [ownTitle, setOwnTitle] = useState(false)
   const [date, setDate] = useState(today)
-  const [selected, setSelected] = useState<string[]>([])
+  const [selected, setSelected] = useState<string[]>(preselected)
   const [newName, setNewName] = useState('')
   const [adding, setAdding] = useState(false)
   const [schedule, setSchedule] = useState<ScheduledMatch[] | null>(null)
@@ -118,13 +134,31 @@ export function NewSession({ clubId, players: initial, today }: { clubId: string
         <label htmlFor="title" className={ui.label}>
           {t('newSession.name')}
         </label>
-        <input id="title" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} className={ui.input} />
+        <input
+          id="title"
+          value={title}
+          maxLength={40}
+          onChange={(e) => {
+            setTitle(e.target.value)
+            setOwnTitle(true)
+          }}
+          className={ui.input}
+        />
       </div>
       <div>
         <label htmlFor="date" className={ui.label}>
           {t('newSession.date')}
         </label>
-        <input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={ui.input} />
+        <input
+          id="date"
+          type="date"
+          value={date}
+          onChange={(e) => {
+            setDate(e.target.value)
+            if (!ownTitle && e.target.value) setTitle(suggest(e.target.value))
+          }}
+          className={ui.input}
+        />
       </div>
       <fieldset>
         <legend className={ui.label}>{t('newSession.players')}</legend>

@@ -133,6 +133,7 @@ export const en = {
   'session.playLaterHint': 'Someone not ready? Start the next match now. This one is played as soon as that one ends.',
   'session.movedLater': 'Match {n} moved to later. It will be played after match {next}.',
   'session.end': 'End Session',
+  'session.playAgain': 'Play Again',
   'session.endConfirm': 'End this session? {count} unplayed matches will be removed. Finished matches still count.',
   'session.delete': 'Delete Session',
   'session.deleteConfirm': 'Delete this session? It has no finished matches. This cannot be undone.',

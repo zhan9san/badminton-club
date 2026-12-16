@@ -135,6 +135,7 @@ export const zh: Record<keyof typeof en, string> = {
   'session.playLaterHint': '有人还没准备好？先打下一场，这场在下一场结束后马上进行。',
   'session.movedLater': '第 {n} 场已推后，将在第 {next} 场之后进行。',
   'session.end': '结束活动',
+  'session.playAgain': '再来一轮',
   'session.endConfirm': '确定结束活动吗？将删除 {count} 场未进行的比赛，已结束的比赛仍计入成绩。',
   'session.delete': '删除活动',
   'session.deleteConfirm': '确定删除活动吗？该活动没有已结束的比赛，删除后无法恢复。',

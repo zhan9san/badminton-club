@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { deleteSessionAction, endSessionAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
@@ -58,6 +59,14 @@ export default async function SessionPage({ params }: { params: Promise<{ clubId
           <div className="mt-4">
             <ScorePanel match={current ? target(current) : null} canPlayLater={active && unplayed > 1} />
           </div>
+        )}
+        {isAdmin && !active && (
+          <Link
+            href={`/c/${session.clubId}/sessions/new?from=${session.id}`}
+            className={cx(ui.button, ui.primary, 'mt-3 w-full')}
+          >
+            {t('session.playAgain')}
+          </Link>
         )}
         {isAdmin && active && finished > 0 && (
           <ActionForm

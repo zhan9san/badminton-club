@@ -1,6 +1,17 @@
 export const MAX_NAME_LENGTH = 20
 export const MAX_TITLE_LENGTH = 40
 
+// The title New Session suggests: the date and the session's number that day, such as
+// "2026-12-16 02" for the second. Counting the day's sessions keeps the number right when an
+// earlier one was renamed; a title already in use is skipped, so two never clash.
+export function suggestTitle(date: string, titlesThatDay: string[]): string {
+  const taken = new Set(titlesThatDay)
+  let n = titlesThatDay.length + 1
+  const title = () => `${date} ${String(n).padStart(2, '0')}`
+  while (taken.has(title())) n++
+  return title()
+}
+
 export function cleanName(input: unknown): string {
   return String(input ?? '')
     .normalize('NFKC')

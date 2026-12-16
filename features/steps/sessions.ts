@@ -132,6 +132,23 @@ When(
   },
 )
 
+Then('the session name is {string}', async ({ world }, name: string) => {
+  await expect(world.page.getByLabel('Session name', { exact: true })).toHaveValue(name)
+})
+
+Then("the session name is today's date and {string}", async ({ world }, number: string) => {
+  const club = [...world.clubs.keys()][0]
+  await expect(world.page.getByLabel('Session name', { exact: true })).toHaveValue(`${world.today(club)} ${number}`)
+})
+
+Then('only the players {string} are ticked', async ({ world }, list: string) => {
+  await expect(world.page.getByLabel('Session name', { exact: true })).toBeVisible()
+  const ticked = await world.page
+    .locator('input[type="checkbox"]:checked')
+    .evaluateAll((boxes) => boxes.map((box) => box.closest('label')?.textContent?.trim() ?? ''))
+  expect(ticked.sort()).toEqual(names(list).sort())
+})
+
 async function reviewedSchedule(page: Page): Promise<{ teamA: string[]; teamB: string[] }[]> {
   const rows = await page.getByTestId('review-match').allTextContents()
   return rows.map((text) => {
