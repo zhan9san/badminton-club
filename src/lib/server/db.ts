@@ -154,6 +154,34 @@ const MIGRATIONS: string[] = [
   ALTER TABLE sessions ADD COLUMN ended_automatically INTEGER NOT NULL DEFAULT 0;
   CREATE INDEX sessions_active ON sessions(status, created_at);
   `,
+  // Sign-ups: members put their names down for a time the club plays. Times are wall-clock
+  // times in the club's time zone. Entries are kept in the order players signed up; the first
+  // ones up to the number of spots are the list and the rest are the waiting list.
+  `
+  CREATE TABLE signups (
+    id TEXT PRIMARY KEY,
+    club_id TEXT NOT NULL REFERENCES clubs(id),
+    date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    venue TEXT NOT NULL DEFAULT '',
+    spots INTEGER NOT NULL,
+    deadline TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX signups_club ON signups(club_id, date, start_time);
+  CREATE TABLE signup_entries (
+    signup_id TEXT NOT NULL REFERENCES signups(id) ON DELETE CASCADE,
+    player_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    added_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (signup_id, player_id)
+  );
+  CREATE INDEX signup_entries_player ON signup_entries(player_id);
+  `,
 ]
 
 export function openDb(path: string): Db {

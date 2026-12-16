@@ -49,6 +49,8 @@ Feature: Language and phone screens
     And the club "Wed" has players "Amy Long Name, Kevin, Tony, Wang, Zhe"
     And a session "A rather long session name here" in club "Wed" with players "Jack, Amy Long Name, Kevin, Tony, Wang, Zhe"
     And the first 3 matches of session "A rather long session name here" are scored
+    And club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 at "A long venue name for the hall" with 5 spots
+    And the players "Jack, Amy Long Name, Kevin, Tony, Wang, Zhe" signed up for "Thu"
     And I am logged in as "Jack"
     Then these pages fit 360 pixels wide without sideways scrolling:
       | page             |
@@ -58,6 +60,9 @@ Feature: Language and phone screens
       | sessions         |
       | session          |
       | new session      |
+      | sign-ups         |
+      | sign-up          |
+      | new sign-up      |
       | members          |
       | settings         |
       | account          |

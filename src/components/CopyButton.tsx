@@ -4,13 +4,13 @@ import { useState } from 'react'
 import { useT } from './I18nProvider'
 import { cx, ui } from './ui'
 
-export function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text, label, className }: { text: string; label?: string; className?: string }) {
   const { t } = useT()
   const [copied, setCopied] = useState(false)
   return (
     <button
       type="button"
-      className={cx(ui.button, ui.secondary, 'shrink-0')}
+      className={cx(ui.button, ui.secondary, 'shrink-0', className)}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text)
@@ -21,7 +21,7 @@ export function CopyButton({ text }: { text: string }) {
         }
       }}
     >
-      {copied ? t('common.copied') : t('common.copy')}
+      {copied ? t('common.copied') : (label ?? t('common.copy'))}
     </button>
   )
 }

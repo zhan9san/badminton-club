@@ -16,8 +16,8 @@ When('I open the home page of club {string}', async ({ world }, club: string) =>
   await world.page.goto(`/c/${world.club(club).id}`)
 })
 
-When(/^I open the (members|settings|sessions) page of club "([^"]+)"$/, async ({ world }, page: string, club: string) => {
-  await world.page.goto(`/c/${world.club(club).id}/${page}`)
+When(/^I open the (members|settings|sessions|sign-ups) page of club "([^"]+)"$/, async ({ world }, page: string, club: string) => {
+  await world.page.goto(`/c/${world.club(club).id}/${page.replace('-', '')}`)
 })
 
 When('I open the new session page of club {string}', async ({ world }, club: string) => {
@@ -166,6 +166,7 @@ Then(
   async ({ world }, table: DataTable) => {
     const club = world.club('Wed')
     const session = [...world.sessions.values()][0]
+    const signup = [...world.signups.values()][0]
     const paths: Record<string, string> = {
       home: `/c/${club.id}`,
       'my matches': `/c/${club.id}/matches`,
@@ -173,6 +174,9 @@ Then(
       sessions: `/c/${club.id}/sessions`,
       session: `/c/${club.id}/sessions/${session.id}`,
       'new session': `/c/${club.id}/sessions/new`,
+      'sign-ups': `/c/${club.id}/signups`,
+      'sign-up': `/c/${club.id}/signups/${signup?.id}`,
+      'new sign-up': `/c/${club.id}/signups/new`,
       members: `/c/${club.id}/members`,
       settings: `/c/${club.id}/settings`,
       account: '/account',

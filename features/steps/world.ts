@@ -25,6 +25,7 @@ export class World {
   offline = false
   readonly clubs = new Map<string, { id: string; admin: string }>()
   readonly sessions = new Map<string, { id: string; clubId: string }>()
+  readonly signups = new Map<string, { id: string; clubId: string }>()
   readonly others = new Map<string, Page>()
   readonly remembered: Record<string, string> = {}
 
@@ -152,6 +153,12 @@ export class World {
   session(title: string) {
     const entry = this.sessions.get(title)
     if (!entry) throw new Error(`Unknown session "${title}"`)
+    return entry
+  }
+
+  signup(name: string) {
+    const entry = this.signups.get(name)
+    if (!entry) throw new Error(`Unknown sign-up "${name}"`)
     return entry
   }
 

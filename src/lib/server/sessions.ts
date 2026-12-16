@@ -109,14 +109,39 @@ function matchCountOf(ctx: Ctx, sessionId: string): number {
 
 // ---------- Creating sessions ----------
 
-// What New Session starts with: each date's session titles, for the suggested title, and for
-// Play Again the players of an earlier session of the club who are still in it.
-export function newSessionStart(ctx: Ctx, accountId: string, clubId: string, fromSessionId?: string) {
+// What New Session starts with: each date's session titles, for the suggested title; for
+// Play Again the players of an earlier session of the club who are still in it; and for
+// Start Session the date of a sign-up and the active players on its list, not those waiting.
+export function newSessionStart(
+  ctx: Ctx,
+  accountId: string,
+  clubId: string,
+  fromSessionId?: string,
+  fromSignupId?: string,
+): { titlesByDate: Record<string, string[]>; selected: string[]; date?: string } {
   requireAdmin(ctx, accountId, clubId)
+  const signup = fromSignupId
+    ? get<{ id: string; date: string; spots: number }>(
+        ctx.db,
+        'SELECT id, date, spots FROM signups WHERE id = ? AND club_id = ?',
+        fromSignupId,
+        clubId,
+      )
+    : undefined
   const titlesByDate: Record<string, string[]> = {}
   for (const row of all<{ date: string; title: string }>(ctx.db, 'SELECT date, title FROM sessions WHERE club_id = ?', clubId)) {
     titlesByDate[row.date] ??= []
     titlesByDate[row.date].push(row.title)
+  }
+  if (signup) {
+    const listed = all<{ player_id: string }>(
+      ctx.db,
+      `SELECT e.player_id FROM (SELECT player_id FROM signup_entries WHERE signup_id = ? ORDER BY seq LIMIT ?) e
+       JOIN players p ON p.id = e.player_id WHERE p.active = 1`,
+      signup.id,
+      signup.spots,
+    ).map((r) => r.player_id)
+    return { titlesByDate, selected: listed, date: signup.date }
   }
   const selected = fromSessionId
     ? all<{ player_id: string }>(
