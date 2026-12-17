@@ -34,7 +34,7 @@ export async function quickAddPlayerAction(clubId: string, name: string): Promis
 
 export async function confirmSessionAction(
   clubId: string,
-  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[] },
+  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; signupId?: string },
 ): Promise<ActionState> {
   let sessionId = ''
   const result = await act(async () => {

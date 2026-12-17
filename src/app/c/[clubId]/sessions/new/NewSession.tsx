@@ -20,12 +20,15 @@ export function NewSession({
   today,
   titlesByDate,
   selected: preselected,
+  signupId,
 }: {
   clubId: string
   players: Player[]
   today: string
   titlesByDate: Record<string, string[]>
   selected: string[]
+  /** The sign-up the session will belong to. */
+  signupId?: string
 }) {
   const { t } = useT()
   const [players, setPlayers] = useState(initial)
@@ -84,7 +87,7 @@ export function NewSession({
     if (!schedule) return
     setError(null)
     startTransition(async () => {
-      const result = await reach(() => confirmSessionAction(clubId, { title, date, playerIds: selected, schedule }))
+      const result = await reach(() => confirmSessionAction(clubId, { title, date, playerIds: selected, schedule, signupId }))
       if (result?.error) setError(result.error)
     })
   }

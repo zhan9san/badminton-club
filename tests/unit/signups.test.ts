@@ -13,7 +13,8 @@ import { leaveClub, mergePlayers, setPlayerActive } from '@/lib/server/clubs'
 import type { Ctx } from '@/lib/server/context'
 import { all, get } from '@/lib/server/db'
 import { AppError } from '@/lib/server/errors'
-import { newSessionStart } from '@/lib/server/sessions'
+import { generateSchedule } from '@/lib/domain/schedule'
+import { confirmSession, endSession, newSessionStart, saveResult, sessionDetail } from '@/lib/server/sessions'
 import {
   addToSignup,
   cancelSignUp,
@@ -307,5 +308,111 @@ describe('sign-ups', () => {
     expect(signupLink(ctx, outsider.accountId, signupId)).toMatchObject({ clubName: 'Club', member: false })
     expect(signupLink(ctx, members.Amy.viewer.accountId, signupId)).toMatchObject({ member: true })
     expect(signupLink(ctx, outsider.accountId, 'missing')).toBeNull()
+  })
+})
+
+describe('sessions of a sign-up', () => {
+  // Today, 2026-12-15, and started: NOW is 20:00.
+  const TODAY = { ...TOMORROW, date: '2026-12-15', start: '19:00', end: '23:00', deadline: '2026-12-15 17:00' }
+
+  function signedUp(ctx: Ctx) {
+    const club = setup(ctx, TODAY)
+    for (const name of ['Amy', 'Kevin', 'Tony', 'Lily', 'Ming']) addToSignup(ctx, club.admin.accountId, club.signupId, club.members[name].playerId)
+    return club
+  }
+
+  function start(ctx: Ctx, club: ReturnType<typeof setup>, from: { session?: string; signup?: string }, signupId?: string) {
+    const begin = newSessionStart(ctx, club.admin.accountId, club.clubId, from.session, from.signup)
+    return confirmSession(ctx, club.admin.accountId, club.clubId, {
+      title: 'Wed',
+      date: begin.date ?? '2026-12-15',
+      playerIds: begin.selected,
+      schedule: generateSchedule(begin.selected),
+      signupId: signupId ?? begin.signupId,
+    })
+  }
+
+  function playOneAndEnd(ctx: Ctx, accountId: string, sessionId: string) {
+    const first = get<{ id: string }>(ctx.db, 'SELECT id FROM matches WHERE session_id = ? AND match_number = 1', sessionId)!
+    saveResult(ctx, accountId, { matchId: first.id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    endSession(ctx, accountId, sessionId)
+  }
+
+  test('a session started from a sign-up belongs to it; the sign-up lists it and offers it while it is played', () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const sessionId = start(ctx, club, { signup: club.signupId })
+    expect(sessionDetail(ctx, club.members.Amy.viewer.accountId, sessionId).session.signup).toEqual({
+      id: club.signupId,
+      date: '2026-12-15',
+      start: '19:00',
+      end: '23:00',
+      venue: 'City Hall',
+    })
+    const detail = signupDetail(ctx, club.members.Amy.viewer.accountId, club.signupId)
+    expect(detail.sessions).toEqual([{ id: sessionId, title: 'Wed', status: 'active', finished: 0, matchCount: 5 }])
+    expect(detail.signup.liveSessionId).toBe(sessionId)
+    expect(homeSignups(ctx, club.admin.accountId, club.clubId).signups[0].liveSessionId).toBe(sessionId)
+  })
+
+  test('a sign-up has one active session at a time', () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const first = start(ctx, club, { signup: club.signupId })
+    expect(code(() => start(ctx, club, { signup: club.signupId }))).toBe('session.signupLive')
+    playOneAndEnd(ctx, club.admin.accountId, first)
+    expect(signupDetail(ctx, club.admin.accountId, club.signupId).signup.liveSessionId).toBeNull()
+    start(ctx, club, { signup: club.signupId })
+    expect(signupDetail(ctx, club.admin.accountId, club.signupId).sessions.map((s) => s.status)).toEqual(['completed', 'active'])
+  })
+
+  test('Play Again on the sign-up date keeps the new session in the sign-up; on a later day it is independent', () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const first = start(ctx, club, { signup: club.signupId })
+    playOneAndEnd(ctx, club.admin.accountId, first)
+    const again = start(ctx, club, { session: first })
+    expect(sessionDetail(ctx, club.admin.accountId, again).session.signup?.id).toBe(club.signupId)
+    playOneAndEnd(ctx, club.admin.accountId, again)
+    const nextDay = { ...ctx, now: ctx.now + 24 * HOUR }
+    expect(newSessionStart(nextDay, club.admin.accountId, club.clubId, again).signupId).toBeUndefined()
+    expect(signupDetail(ctx, club.admin.accountId, club.signupId).sessions).toHaveLength(2)
+  })
+
+  test("sessions from New Session are independent, and another club's sign-up is ignored", () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const plain = start(ctx, club, { signup: club.signupId }, '')
+    expect(sessionDetail(ctx, club.admin.accountId, plain).session.signup).toBeNull()
+    const other = setup(ctx, TODAY)
+    const foreign = start(ctx, club, { signup: club.signupId }, other.signupId)
+    expect(sessionDetail(ctx, club.admin.accountId, foreign).session.signup).toBeNull()
+    expect(signupDetail(ctx, other.admin.accountId, other.signupId).sessions).toEqual([])
+  })
+
+  test('deleting a sign-up keeps its sessions and their scores, which become independent', () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const sessionId = start(ctx, club, { signup: club.signupId })
+    playOneAndEnd(ctx, club.admin.accountId, sessionId)
+    deleteSignup(ctx, club.admin.accountId, club.signupId)
+    const detail = sessionDetail(ctx, club.admin.accountId, sessionId)
+    expect(detail.session.signup).toBeNull()
+    expect(detail.matches.map((m) => [m.scoreA, m.scoreB])).toEqual([[21, 15]])
+  })
+
+  test('a sign-up deleted while New Session is open leaves the session independent', () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const begin = newSessionStart(ctx, club.admin.accountId, club.clubId, undefined, club.signupId)
+    deleteSignup(ctx, club.admin.accountId, club.signupId)
+    const sessionId = confirmSession(ctx, club.admin.accountId, club.clubId, {
+      title: 'Wed',
+      date: '2026-12-15',
+      playerIds: begin.selected,
+      schedule: generateSchedule(begin.selected),
+      signupId: begin.signupId,
+    })
+    expect(sessionDetail(ctx, club.admin.accountId, sessionId).session.signup).toBeNull()
   })
 })

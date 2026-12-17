@@ -475,7 +475,9 @@ may rest twice in a row.
    session, administrators see `Play Again`. It opens `New Session` with the
    same players already selected, except any who have left the club, and the
    date and name filled in as usual. Players can still be added or removed,
-   and the schedule is generated and reviewed as in Section 10.1.
+   and the schedule is generated and reviewed as in Section 10.1. On the date
+   of the sign-up the session belongs to, the new session belongs to it too
+   (Section 10.11).
 
 ### 10.6 Edit a Session's Name and Date
 
@@ -532,7 +534,8 @@ the group chat.
 - `Copy to Next Week` creates the same sign-up 7 days later, with an empty
   list. There is no automatic weekly repeat.
 - An administrator can delete a sign-up after confirmation. Its list is
-  deleted with it. Sessions already started from it are kept.
+  deleted with it. Sessions already started from it are kept, with their
+  scores, and become independent sessions.
 
 ### 10.10 Sign Up and Cancel
 
@@ -581,10 +584,23 @@ Rules:
    filled in as usual (Section 10.1).
 3. The administrator removes anyone who did not come and adds anyone who came
    without signing up, then generates and reviews the schedule as usual.
-4. For a second session the same day, `Play Again` (Section 10.5) starts
-   from the first session's players.
+4. `Confirm and Start` starts the session as part of the sign-up. The
+   sign-up's page then lists it, and the session's page links back to the
+   sign-up, so the sign-up's shared link leads members to the live session
+   and later to its results.
+5. While a session of the sign-up is active, `Start Session` becomes
+   `Open Session`, which opens that session. If two administrators start a
+   session from the same sign-up at once, only the first one starts; the
+   second is told that a session is already in progress.
+6. For a second session the same day, `Play Again` (Section 10.5) starts
+   from the first session's players, and the new session is also part of the
+   sign-up. On a later day, `Play Again` starts an independent session.
 
-The sign-up's list is not changed by who actually played.
+A sign-up can have several sessions; a session belongs to at most one
+sign-up. Sessions created with `New Session` stay independent and cannot be
+added to a sign-up later. The players of a session are fixed when it starts:
+the sign-up's list is not changed by who actually played, and later changes
+to the list do not change the session.
 
 ## 11. Screens
 
@@ -664,7 +680,7 @@ You're signed up            [ Cancel My Sign-Up ]
 The last line is `[ Sign Up ]`, `[ Join Waiting List ]`,
 `You're #2 on the waiting list [ Cancel My Sign-Up ]` or `Sign-up closed`,
 depending on the member and the sign-up. On the sign-up's date, administrators
-also see `Start Session`.
+also see `Start Session`, or `Open Session` while its session is active.
 
 While a session is active, Home also shows a card at the top:
 
@@ -743,6 +759,7 @@ Match 2: ...
 Wednesday Badminton
 6 players · 1 court · doubles · 9 matches
 Ends automatically at 2026-12-17 08:15.
+From sign-up: Wed 2026-12-23 · 19:00–21:00 · City Sports Hall
 
 Current: Match 4/9
 Jack + Amy vs Kevin + Tony
@@ -776,8 +793,9 @@ Standings after Match 3/9
 
 Administrators also see `Edit name and date` (see Section 10.6). Members see
 the same screen read-only, without score entry, `Edit name and date`,
-`Edit Result` or `End Session`. They open it from `Sessions`, `My Matches` or
-`My History`.
+`Edit Result` or `End Session`. They open it from `Sessions`, `My Matches`,
+`My History` or the sign-up it belongs to. `From sign-up` appears only on a
+session started from a sign-up, and opens that sign-up.
 
 ### 11.11 Members (Administrator)
 
@@ -864,12 +882,20 @@ Waiting list
 
 [ Join Waiting List ]
 [ Copy for WeChat ]
+
+Sessions
+Wednesday Badminton            Active
+4/8 matches played
 ```
+
+`Sessions` appears once a session has started from the sign-up (Section
+10.11), with each session's state; tapping one opens it.
 
 Administrators also see `Add a player`, `Remove` next to each name, `Edit`,
 `Copy to Next Week` and `Delete Sign-up`, and on the sign-up's date
-`Start Session`. The link is a short one, such as
-`https://bm.xiti.fyi/s/…`, which opens the sign-up after logging in.
+`Start Session`, or `Open Session` while its session is active. The link is
+a short one, such as `https://bm.xiti.fyi/s/…`, which opens the sign-up after
+logging in.
 
 `Copy for WeChat` text:
 
@@ -1002,8 +1028,8 @@ These are logical records; exact names may differ in implementation.
   `approved`, `declined` or `cancelled`), the administrator who decided, and
   when.
 - **Session**: club, title, date, player list, format, status (`active` or
-  `completed`), current match number, the account that created it, created and
-  updated times.
+  `completed`), current match number, the sign-up it belongs to (optional),
+  the account that created it, created and updated times.
 - **Match**: club, session, session title and date (copied to make history
   lists cheaper), match number, the two pairs, all four players, both scores,
   winner, status (`pending`, `current` or `finished`), version, the account
@@ -1057,6 +1083,8 @@ currently saved score before it is replaced.
   and the other joins the waiting list, and each screen says which.
 - A player can be on a sign-up's list or waiting list only once, even if they
   tap `Sign Up` twice.
+- A sign-up has at most one active session: when two administrators start one
+  from the same sign-up at once, the second is refused.
 
 ### 17.4 Lost Connection and Updates
 
@@ -1345,6 +1373,14 @@ catches pull requests that pass alone but break together.
   list.
 - [ ] `Start Session` opens `New Session` with the sign-up's date and the
   players on the list selected, not the waiting list.
+- [ ] A session started from a sign-up is listed on the sign-up's page with
+  its state, and its page links back to the sign-up.
+- [ ] While that session is active, `Start Session` becomes `Open Session`,
+  and a second active session cannot be started from the sign-up.
+- [ ] `Play Again` on the sign-up's date adds the new session to the same
+  sign-up; on a later day it starts an independent session.
+- [ ] Sessions started with `New Session` are independent.
+- [ ] Deleting a sign-up keeps its sessions and their scores.
 
 ### 22.10 Scores
 

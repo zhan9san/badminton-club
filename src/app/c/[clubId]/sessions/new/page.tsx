@@ -15,7 +15,7 @@ export default async function NewSessionPage({
 }) {
   const { clubId } = await params
   // Play Again links here with the finished session, to start with the same players, and
-  // Start Session with a sign-up, to start with the players on its list.
+  // Start Session with a sign-up, to start with the players on its list and belong to it.
   const { from, signup } = await searchParams
   const viewer = await requireViewer()
   const ctx = await getCtx()
@@ -31,6 +31,7 @@ export default async function NewSessionPage({
         today={start.date ?? todayIn(club.time_zone, ctx.now)}
         titlesByDate={start.titlesByDate}
         selected={start.selected}
+        signupId={start.signupId}
       />
     </main>
   )

@@ -7,7 +7,8 @@ import type { Translate } from '@/lib/i18n/messages'
 import type { MyPlace, SignupView } from '@/lib/server/signups'
 
 // What the viewer can do on a sign-up: sign up, join the waiting list or cancel, with their
-// place on it; and for administrators on the day, Start Session.
+// place on it; and for administrators on the day, Start Session, or Open Session while its
+// session is being played.
 export function SignupActions({
   signup,
   mine,
@@ -59,15 +60,26 @@ export function SignupActions({
         </ActionForm>
       )}
       {isAdmin && signup.isToday && (
-        <Link href={`/c/${signup.clubId}/sessions/new?signup=${signup.id}`} className={cx(ui.button, ui.primary, 'w-full')}>
-          {t('signup.startSession')}
+        <Link
+          href={
+            signup.liveSessionId
+              ? `/c/${signup.clubId}/sessions/${signup.liveSessionId}`
+              : `/c/${signup.clubId}/sessions/new?signup=${signup.id}`
+          }
+          className={cx(ui.button, ui.primary, 'w-full')}
+        >
+          {t(signup.liveSessionId ? 'signup.openSession' : 'signup.startSession')}
         </Link>
       )}
     </div>
   )
 }
 
-export function signupHeading(signup: SignupView, t: Translate, withVenue = true): string {
+export function signupHeading(
+  signup: Pick<SignupView, 'date' | 'start' | 'end' | 'venue'>,
+  t: Translate,
+  withVenue = true,
+): string {
   const parts = [dayLabel(signup.date, t), `${signup.start}–${signup.end}`]
   if (withVenue && signup.venue) parts.push(signup.venue)
   return parts.join(' · ')
