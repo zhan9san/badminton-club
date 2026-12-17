@@ -172,6 +172,70 @@ Feature: Sign-ups
     Then only the players "Jack, Amy, Wang, Zhe, Tony" are ticked
     And the "Date" field is the date of sign-up "Today"
 
+  Scenario: A session started from a sign-up is part of it, and Start Session becomes Open Session
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 at "City Hall" with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
+    And I am logged in as "Jack"
+    And the time is "19:00" on the day of sign-up "Today"
+    When I open the sign-up "Today"
+    And I click "Start Session"
+    And I fill "Session name" with "First"
+    And I click "Generate Full Schedule"
+    And I click "Confirm and Start"
+    Then I see "Current: Match 1/5"
+    And I see "City Hall"
+    When I follow the link to the session's sign-up
+    Then the sign-up lists the sessions "First (Active)"
+    When I open the home page of club "Wed"
+    And I click "Open Session"
+    Then I see "Current: Match 1/5"
+
+  Scenario: Members follow the sign-up's shared link to its session
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
+    And I am logged in as "Amy"
+    And the time is "19:00" on the day of sign-up "Today"
+    And a session "First" was started from sign-up "Today"
+    And the first 2 matches of session "First" are scored
+    When I open the shared link of sign-up "Today"
+    Then the sign-up lists the sessions "First (Active)"
+    And I see "2/5 matches played"
+    And I do not see "Open Session"
+    When I open the session "First" from the sign-up
+    Then I see "Current: Match 3/5"
+
+  Scenario: Play Again on the day adds the new session to the same sign-up
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
+    And I am logged in as "Jack"
+    And the time is "19:00" on the day of sign-up "Today"
+    And a session "First" was started from sign-up "Today"
+    And all matches of session "First" are scored
+    When I open the session "First"
+    And I click "Play Again"
+    And I fill "Session name" with "Second"
+    And I click "Generate Full Schedule"
+    And I click "Confirm and Start"
+    Then I see "Current: Match 1/5"
+    When I follow the link to the session's sign-up
+    Then the sign-up lists the sessions "First (Completed), Second (Active)"
+
+  Scenario: Deleting a sign-up keeps its sessions and their scores
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
+    And I am logged in as "Jack"
+    And the time is "19:00" on the day of sign-up "Today"
+    And a session "First" was started from sign-up "Today"
+    And all matches of session "First" are scored
+    When I open the sign-up "Today"
+    And I click "Delete Sign-up"
+    Then I see "Its sessions and their scores are kept."
+    When I confirm
+    Then I see "No sign-ups yet."
+    When I open the session "First"
+    Then I see "This session is completed."
+    And I do not see "From sign-up"
+
   Scenario: Start Session is offered only on the sign-up's date
     Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
     And I am logged in as "Jack"

@@ -156,7 +156,10 @@ export const en = {
   'signup.copyNextWeek': 'Copy to Next Week',
   'signup.delete': 'Delete Sign-up',
   'signup.deleteConfirm': 'Delete this sign-up? Its list of {count} players is deleted too.',
+  'signup.deleteConfirmSessions':
+    'Delete this sign-up? Its list of {count} players is deleted too. Its sessions and their scores are kept.',
   'signup.startSession': 'Start Session',
+  'signup.openSession': 'Open Session',
   'signup.members': 'This sign-up is for members of {club}. Ask an admin of the club for its join link.',
   'signup.gone': 'This sign-up no longer exists.',
 
@@ -192,6 +195,7 @@ export const en = {
   'session.completedNote': 'This session is completed.',
   'session.endedAutomatically': 'This session ended automatically 12 hours after it started.',
   'session.endsAt': 'Ends automatically at {time}.',
+  'session.fromSignup': 'From sign-up: {signup}',
   'session.editResult': 'Edit Result',
   'session.correctConfirm': 'Replace the saved score {old} with {new}?',
   'session.standingsAfter': 'Standings after Match {n}/{total}',
@@ -356,6 +360,7 @@ export const en = {
   'session.playersChanged': 'Some selected players are no longer active. Go back and choose again.',
   'session.notFound': 'This session does not exist or you cannot see it.',
   'session.notActive': 'This session is already completed.',
+  'session.signupLive': 'A session of this sign-up is already in progress. Open it from the sign-up.',
   'session.noFinished': 'This session has no finished matches. Delete it instead.',
   'session.hasFinished': 'A session with finished matches cannot be deleted. End it instead.',
   'match.sessionEnded': 'This session has ended, so nothing was changed.',

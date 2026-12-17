@@ -1,5 +1,7 @@
+import { generateSchedule } from '../../src/lib/domain/schedule'
 import { addDays, defaultDeadline } from '../../src/lib/domain/signups'
 import { get } from '../../src/lib/server/db'
+import { confirmSession, newSessionStart } from '../../src/lib/server/sessions'
 import { addToSignup, createSignup } from '../../src/lib/server/signups'
 import { Given, Then, When, expect, type World } from './world'
 
@@ -38,12 +40,32 @@ Given(
   },
 )
 
+function clubOf(world: World, signupName: string): string {
+  const signup = world.signup(signupName)
+  return [...world.clubs.entries()].find(([, c]) => c.id === signup.clubId)![0]
+}
+
 Given('the players {string} signed up for {string}', async ({ world }, list: string, name: string) => {
   const signup = world.signup(name)
-  const club = [...world.clubs.entries()].find(([, c]) => c.id === signup.clubId)![0]
+  const club = clubOf(world, name)
   for (const player of names(list)) {
     addToSignup(world.ctx(), world.adminOf(club), signup.id, world.playerId(club, player))
   }
+})
+
+// As Start Session and Confirm and Start do, with the players on the list.
+Given('a session {string} was started from sign-up {string}', async ({ world }, title: string, name: string) => {
+  const signup = world.signup(name)
+  const admin = world.adminOf(clubOf(world, name))
+  const start = newSessionStart(world.ctx(), admin, signup.clubId, undefined, signup.id)
+  const id = confirmSession(world.ctx(), admin, signup.clubId, {
+    title,
+    date: start.date!,
+    playerIds: start.selected,
+    schedule: generateSchedule(start.selected),
+    signupId: start.signupId,
+  })
+  world.sessions.set(title, { id, clubId: signup.clubId })
 })
 
 // Clubs in the tests are in Asia/Shanghai, 8 hours ahead of UTC all year.
@@ -119,4 +141,25 @@ Then('the copied text lists {string} and links to sign-up {string}', async ({ wo
 
 When('the browser may use the clipboard', async ({ world }) => {
   await world.page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: world.baseURL })
+})
+
+When("I follow the link to the session's sign-up", async ({ world }) => {
+  await world.page.getByRole('link', { name: /^From sign-up:/ }).click()
+  await expect(world.page).toHaveURL(/\/signups\//)
+})
+
+When('I open the session {string} from the sign-up', async ({ world }, title: string) => {
+  await world.page.getByTestId('signup-session').filter({ hasText: title }).click()
+  await expect(world.page).toHaveURL(new RegExp(`/sessions/${world.session(title).id}$`))
+})
+
+// Each session as "title (state)", in the order they started.
+Then('the sign-up lists the sessions {string}', async ({ world }, list: string) => {
+  const rows = world.page.getByTestId('signup-session')
+  const expected = names(list).map((entry) => entry.match(/^(.*) \((.*)\)$/)!.slice(1))
+  await expect(rows).toHaveCount(expected.length)
+  for (const [i, [title, state]] of expected.entries()) {
+    await expect(rows.nth(i)).toContainText(title)
+    await expect(rows.nth(i)).toContainText(state)
+  }
 })

@@ -1,4 +1,4 @@
-import { dateTimeIn, isValidDate } from '@/lib/domain/format'
+import { dateTimeIn, isValidDate, todayIn } from '@/lib/domain/format'
 import { myNextMatch, playOrder, type MyNext } from '@/lib/domain/homeCard'
 import { MAX_TITLE_LENGTH, validateName } from '@/lib/domain/names'
 import { validateSchedule, formatFor, playerCountOf, type ScheduledMatch } from '@/lib/domain/schedule'
@@ -26,6 +26,7 @@ export interface SessionRow {
   created_at: number
   updated_at: number
   ended_automatically: number
+  signup_id: string | null
 }
 
 export interface MatchRow {
@@ -112,14 +113,16 @@ function matchCountOf(ctx: Ctx, sessionId: string): number {
 // What New Session starts with: each date's session titles, for the suggested title; for
 // Play Again the players of an earlier session of the club who are still in it; and for
 // Start Session the date of a sign-up and the active players on its list, not those waiting.
+// The new session belongs to the sign-up it starts from, and Play Again on the date of the
+// earlier session's sign-up keeps it in that sign-up.
 export function newSessionStart(
   ctx: Ctx,
   accountId: string,
   clubId: string,
   fromSessionId?: string,
   fromSignupId?: string,
-): { titlesByDate: Record<string, string[]>; selected: string[]; date?: string } {
-  requireAdmin(ctx, accountId, clubId)
+): { titlesByDate: Record<string, string[]>; selected: string[]; date?: string; signupId?: string } {
+  const { club } = requireAdmin(ctx, accountId, clubId)
   const signup = fromSignupId
     ? get<{ id: string; date: string; spots: number }>(
         ctx.db,
@@ -141,7 +144,7 @@ export function newSessionStart(
       signup.id,
       signup.spots,
     ).map((r) => r.player_id)
-    return { titlesByDate, selected: listed, date: signup.date }
+    return { titlesByDate, selected: listed, date: signup.date, signupId: signup.id }
   }
   const selected = fromSessionId
     ? all<{ player_id: string }>(
@@ -153,14 +156,24 @@ export function newSessionStart(
         clubId,
       ).map((r) => r.player_id)
     : []
-  return { titlesByDate, selected }
+  const sameDay = fromSessionId
+    ? get<{ id: string }>(
+        ctx.db,
+        `SELECT g.id FROM sessions s JOIN signups g ON g.id = s.signup_id
+         WHERE s.id = ? AND s.club_id = ? AND g.date = ?`,
+        fromSessionId,
+        clubId,
+        todayIn(club.time_zone, ctx.now),
+      )
+    : undefined
+  return { titlesByDate, selected, signupId: sameDay?.id }
 }
 
 export function confirmSession(
   ctx: Ctx,
   accountId: string,
   clubId: string,
-  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown },
+  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown; signupId?: unknown },
 ): string {
   const title = checkTitle(input.title)
   const date = checkDate(input.date)
@@ -181,17 +194,19 @@ export function confirmSession(
       ...playerIds,
     )
     if (players.length !== playerIds.length) throw new AppError('session.playersChanged')
+    const signupId = signupToJoin(ctx, clubId, input.signupId)
 
     const sessionId = newId()
     run(
       ctx.db,
-      `INSERT INTO sessions (id, club_id, title, date, format, status, current_match_number, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'active', 1, ?, ?, ?)`,
+      `INSERT INTO sessions (id, club_id, title, date, format, status, current_match_number, signup_id, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'active', 1, ?, ?, ?, ?)`,
       sessionId,
       clubId,
       title,
       date,
       format.id,
+      signupId,
       accountId,
       ctx.now,
       ctx.now,
@@ -230,6 +245,18 @@ export function confirmSession(
     })
     return sessionId
   })
+}
+
+// The sign-up a new session belongs to. One deleted in the meantime is left out, as if it had
+// been deleted just after: the session is independent. A sign-up has one active session at a
+// time, so a second administrator starting one at the same moment is refused.
+function signupToJoin(ctx: Ctx, clubId: string, input: unknown): string | null {
+  const id = typeof input === 'string' ? input : ''
+  if (!id || !get(ctx.db, 'SELECT 1 FROM signups WHERE id = ? AND club_id = ?', id, clubId)) return null
+  if (get(ctx.db, `SELECT 1 FROM sessions WHERE signup_id = ? AND status = 'active'`, id)) {
+    throw new AppError('session.signupLive')
+  }
+  return id
 }
 
 export function editSession(ctx: Ctx, accountId: string, sessionId: string, input: { title: unknown; date: unknown }) {
@@ -484,6 +511,8 @@ export interface SessionDetail {
     /** While active: when it ends by itself, as YYYY-MM-DD HH:mm in the club's time zone. */
     endsAt: string | null
     endedAutomatically: boolean
+    /** The sign-up the session belongs to, if any. */
+    signup: { id: string; date: string; start: string; end: string; venue: string } | null
   }
   names: Record<string, string>
   players: string[]
@@ -514,6 +543,13 @@ export function sessionDetail(ctx: Ctx, accountId: string, sessionId: string): S
   const rows = all<MatchRow>(ctx.db, 'SELECT * FROM matches WHERE session_id = ? ORDER BY match_number', sessionId)
   const matches = rows.map((row) => toView(row, rows.length, session.current_match_number))
   const finished = matches.filter((m) => m.status === 'finished')
+  const signup = session.signup_id
+    ? get<{ id: string; date: string; start: string; end: string; venue: string }>(
+        ctx.db,
+        'SELECT id, date, start_time AS start, end_time AS "end", venue FROM signups WHERE id = ?',
+        session.signup_id,
+      )
+    : undefined
   return {
     session: {
       id: session.id,
@@ -526,6 +562,7 @@ export function sessionDetail(ctx: Ctx, accountId: string, sessionId: string): S
       currentMatchNumber: session.current_match_number,
       endsAt: session.status === 'active' ? dateTimeIn(timeZone, session.created_at + AUTO_END_AFTER) : null,
       endedAutomatically: session.ended_automatically === 1,
+      signup: signup ? { ...signup } : null,
     },
     names: playerNames(ctx, session.club_id),
     players,

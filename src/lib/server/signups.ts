@@ -63,6 +63,16 @@ export interface SignupView extends SignupTimes {
   isToday: boolean
   list: { playerId: string; name: string }[]
   waiting: { playerId: string; name: string }[]
+  /** The session of the sign-up being played now, if any. */
+  liveSessionId: string | null
+}
+
+export interface SignupSession {
+  id: string
+  title: string
+  status: 'active' | 'completed'
+  finished: number
+  matchCount: number
 }
 
 // Where the viewer stands: not on it, on the list, or waiting at a place (1 is next).
@@ -106,7 +116,21 @@ function toView(ctx: Ctx, row: SignupRow, club: ClubRow, entries = entriesOf(ctx
     isToday: row.date === now.slice(0, 10),
     list,
     waiting,
+    liveSessionId:
+      get<{ id: string }>(ctx.db, `SELECT id FROM sessions WHERE signup_id = ? AND status = 'active'`, row.id)?.id ?? null,
   }
+}
+
+// The sessions started from a sign-up, in the order they started.
+function sessionsOf(ctx: Ctx, signupId: string): SignupSession[] {
+  return all<{ id: string; title: string; status: SignupSession['status']; finished: number; match_count: number }>(
+    ctx.db,
+    `SELECT s.id, s.title, s.status,
+       (SELECT COUNT(*) FROM matches m WHERE m.session_id = s.id AND m.status = 'finished') AS finished,
+       (SELECT COUNT(*) FROM matches m WHERE m.session_id = s.id) AS match_count
+     FROM sessions s WHERE s.signup_id = ? ORDER BY s.created_at, s.rowid`,
+    signupId,
+  ).map((r) => ({ id: r.id, title: r.title, status: r.status, finished: r.finished, matchCount: r.match_count }))
 }
 
 function placeOf(view: SignupView, playerId: string): MyPlace {
@@ -222,6 +246,7 @@ export function updateSignup(ctx: Ctx, accountId: string, signupId: string, inpu
   })
 }
 
+// Its sessions are kept with their scores and become independent (see the sessions table).
 export function deleteSignup(ctx: Ctx, accountId: string, signupId: string): string {
   return tx(ctx.db, () => {
     const { signup } = loadForAdmin(ctx, accountId, signupId)
@@ -303,6 +328,7 @@ export function signupDetail(ctx: Ctx, accountId: string, signupId: string) {
     clubName: club.name,
     me: { playerId: me.id, active: !!me.active, isAdmin, place: placeOf(view, me.id) },
     addable,
+    sessions: sessionsOf(ctx, signup.id),
   }
 }
 

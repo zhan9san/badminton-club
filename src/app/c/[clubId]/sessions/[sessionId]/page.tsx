@@ -7,6 +7,7 @@ import { formatDiff, pairLabel } from '@/lib/domain/format'
 import { orNotFound } from '@/lib/server/pages'
 import { sessionDetail, type MatchView } from '@/lib/server/sessions'
 import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { signupHeading } from '../../signups/SignupActions'
 import { EditSession } from './EditSession'
 import { CorrectScore, ScorePanel, type ScoreTarget } from './ScoreForms'
 
@@ -40,6 +41,13 @@ export default async function SessionPage({ params }: { params: Promise<{ clubId
         {session.date} · {t('format.summary', { players: session.playerCount, matches: session.matchCount })}
       </p>
       {session.endsAt && <p className={cx(ui.muted, 'mb-1')}>{t('session.endsAt', { time: session.endsAt })}</p>}
+      {session.signup && (
+        <p className="mb-1">
+          <Link href={`/c/${session.clubId}/signups/${session.signup.id}`} className={ui.link}>
+            {t('session.fromSignup', { signup: signupHeading(session.signup, t) })}
+          </Link>
+        </p>
+      )}
       {isAdmin && <EditSession sessionId={session.id} title={session.title} date={session.date} />}
 
       <section className={cx(ui.card, 'mt-4')} data-testid="current-match">

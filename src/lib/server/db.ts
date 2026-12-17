@@ -182,6 +182,12 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX signup_entries_player ON signup_entries(player_id);
   `,
+  // A session started from a sign-up belongs to it. Deleting the sign-up keeps its sessions,
+  // which become independent.
+  `
+  ALTER TABLE sessions ADD COLUMN signup_id TEXT REFERENCES signups(id) ON DELETE SET NULL;
+  CREATE INDEX sessions_signup ON sessions(signup_id, status);
+  `,
 ]
 
 export function openDb(path: string): Db {
