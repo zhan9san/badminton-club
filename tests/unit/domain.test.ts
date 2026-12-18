@@ -4,7 +4,7 @@ import { formatDiff, formatWinRate, fromPlayerView, isValidDate, todayIn } from 
 import { myNextMatch, playOrder } from '@/lib/domain/homeCard'
 import { nameKey, suggestTitle, validateName } from '@/lib/domain/names'
 import { validateScores } from '@/lib/domain/scores'
-import { computeStandings, type ScoredMatch } from '@/lib/domain/standings'
+import { combineStandings, computeStandings, leaders, type ScoredMatch } from '@/lib/domain/standings'
 
 describe('names', () => {
   test('are trimmed, normalized and compared ignoring case', () => {
@@ -66,6 +66,28 @@ describe('standings', () => {
     expect(byId.tony.rank).toBe(5)
     const tied = computeStandings(['a', 'b', 'c', 'd'], [finished(['a', 'b'], ['c', 'd'], 21, 15)])
     expect(tied.map((r) => r.rank)).toEqual([1, 1, 3, 3])
+    expect(leaders(tied).map((r) => r.playerId)).toEqual(['a', 'b'])
+    expect(leaders(computeStandings(['a', 'b'], []))).toEqual([])
+  })
+
+  test("a sign-up's standings add up its sessions and mark who missed one", () => {
+    const { rows, missed } = combineStandings([
+      { players: ['amy', 'jack', 'kevin', 'tony', 'wang'], matches: [finished(['amy', 'jack'], ['kevin', 'tony'], 21, 10)] },
+      {
+        players: ['amy', 'jack', 'kevin', 'tony', 'ben'],
+        matches: [
+          finished(['amy', 'kevin'], ['jack', 'ben'], 21, 19),
+          { status: 'current', teamA: ['amy', 'tony'], teamB: ['jack', 'kevin'], scoreA: null, scoreB: null, winner: null },
+        ],
+      },
+    ])
+    const byId = Object.fromEntries(rows.map((r) => [r.playerId, r]))
+    expect(byId.amy).toEqual({ playerId: 'amy', played: 2, wins: 2, losses: 0, diff: 13, rank: 1 })
+    expect(byId.jack).toMatchObject({ played: 2, wins: 1, losses: 1, diff: 9 })
+    expect(byId.wang).toMatchObject({ played: 0, wins: 0 })
+    expect(byId.ben).toMatchObject({ played: 1, losses: 1, diff: -2 })
+    expect(missed.sort()).toEqual(['ben', 'wang'])
+    expect(combineStandings([]).rows).toEqual([])
   })
 })
 

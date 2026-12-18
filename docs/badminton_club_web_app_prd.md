@@ -42,7 +42,8 @@ The first version must **not** include:
 - Photos, avatars, file uploads, chat or comments
 - Point-by-point scoring, live scoreboards or real-time updates
 - All-time or cross-club rankings, charts, advanced statistics or exports
-  (per-session standings are in scope; see Section 13.1)
+  (standings of a session, and of a sign-up across its sessions, are in
+  scope; see Sections 13.1 and 13.2)
 - Singles, mixed doubles, multiple courts, knockouts, leagues or tournaments
 - Player counts other than 5 to 8
 - Re-generating remaining matches after a session has started
@@ -585,15 +586,18 @@ Rules:
 3. The administrator removes anyone who did not come and adds anyone who came
    without signing up, then generates and reviews the schedule as usual.
 4. `Confirm and Start` starts the session as part of the sign-up. The
-   sign-up's page then lists it, and the session's page links back to the
-   sign-up, so the sign-up's shared link leads members to the live session
-   and later to its results.
-5. While a session of the sign-up is active, `Start Session` becomes
-   `Open Session`, which opens that session. If two administrators start a
-   session from the same sign-up at once, only the first one starts; the
-   second is told that a session is already in progress.
-6. For a second session the same day, `Play Again` (Section 10.5) starts
-   from the first session's players, and the new session is also part of the
+   sign-up's page then has tabs and lists it under `Sessions` (Section
+   11.16), and the session's page links back to the sign-up, so the
+   sign-up's shared link leads members to the live session and later to the
+   results.
+5. While a session of the sign-up is active, `Start Session` on its Home
+   card becomes `Open Session`, which opens that session. If two
+   administrators start a session from the same sign-up at once, only the
+   first one starts; the second is told that a session is already in
+   progress.
+6. For a second session the same day, `Play Again` (Section 10.5), on the
+   completed session or on the sign-up's `Sessions` tab, starts from the
+   latest session's players, and the new session is also part of the
    sign-up. On a later day, `Play Again` starts an independent session.
 
 A sign-up can have several sessions; a session belongs to at most one
@@ -755,14 +759,23 @@ Match 2: ...
 
 ### 11.10 Session Detail
 
+The page has two tabs, `Matches` and `Standings`. The header above them stays
+on both:
+
 ```text
 Wednesday Badminton
-6 players · 1 court · doubles · 9 matches
-Ends automatically at 2026-12-17 08:15.
+2026-12-23 · 6 players · 1 court · doubles · 9 matches
+Ends automatically at 2026-12-24 07:15.
 From sign-up: Wed 2026-12-23 · 19:00–21:00 · City Sports Hall
+Edit name and date
 
+  Matches 3/9  |  Standings
+```
+
+`Matches`:
+
+```text
 Current: Match 4/9
-Jack + Amy vs Kevin + Tony
 
  Jack + Amy     Kevin + Tony
      19              13
@@ -774,22 +787,43 @@ Jack + Amy vs Kevin + Tony
 [ Play Later ]
 [ End Session ]
 
-All matches:
-1. Finished: 21:18
-2. Finished: 21:16
-3. Finished: 18:21
-4. Current
-5. Upcoming
-...
-
-Standings after Match 3/9
-#  Player  W  L  +/-
-1  Amy     3  0  +14
-2  Jack    2  1   +5
-2  Kevin   2  1   +5
-4  Tony    1  2   -3
+All matches
+1  Jack + Amy    21 : 18   Kevin + Tony   Edit
+2  Wang + Kevin  21 : 16   Jack + Tony    Edit
+3  Amy + Tony    18 : 21   Wang + Jack    Edit
+4  Kevin + Wang  Current   Amy + Jack
+5  Jack + Tony      vs     Wang + Amy
 ...
 ```
+
+`Standings`:
+
+```text
+Standings after Match 3/9
+#  Player      W  L  +/-
+1  Amy (you)   3  0  +14
+2  Jack        2  1   +5
+2  Kevin       2  1   +5
+4  Tony        1  2   -3
+...
+```
+
+- The page opens on `Matches` while the session is active and on
+  `Standings` once it is completed. Each tab has its own link, so going back
+  to the page or sharing its link keeps the tab. The tab does not change by
+  itself while the page is open: an administrator who saves the last score
+  or ends the session stays on `Matches`.
+- `Matches` shows the current match, then one line per match: its number,
+  the two pairs, and the score, `Current`, `Moved to later` or `vs` for a
+  match not played yet. Members see the current match's pairs instead of the
+  wheels.
+- Administrators see `Edit` on each finished match, which opens the wheels
+  under it (Section 10.4).
+- Once the session is completed, the header says
+  `This session is completed.` (or that it ended automatically), and
+  administrators see `Play Again` there. `Standings` is then titled
+  `Final standings`.
+- The viewer's own row in the standings is highlighted and marked `(you)`.
 
 Administrators also see `Edit name and date` (see Section 10.6). Members see
 the same screen read-only, without score entry, `Edit name and date`,
@@ -867,10 +901,14 @@ Sunday Smash          Admins: Amy    Members: 6
 
 ### 11.16 Sign-up
 
+Before a session has started from the sign-up, the page has no tabs:
+
 ```text
 Wed 2026-12-23 · 19:00–21:00
 City Sports Hall
-Sign-up closes 2026-12-23 17:00
+Sign-up closes 17:00 · Open
+[ Join Waiting List ]
+[ Copy for WeChat ]
 
 Signed up 8/8
 1. Jack
@@ -879,23 +917,69 @@ Signed up 8/8
 ...
 Waiting list
 1. Tony
-
-[ Join Waiting List ]
-[ Copy for WeChat ]
-
-Sessions
-Wednesday Badminton            Active
-4/8 matches played
 ```
 
-`Sessions` appears once a session has started from the sign-up (Section
-10.11), with each session's state; tapping one opens it.
+Once a session has started from it (Section 10.11), the page has three tabs,
+`List`, `Sessions` and `Standings`, under a header that stays on all of
+them:
+
+```text
+Wed 2026-12-23 · 19:00–21:00
+City Sports Hall
+Sign-up closes 17:00 · In progress
+You're signed up
+
+  List 8/8  |  Sessions 2  |  Standings
+```
+
+`List` has `Copy for WeChat`, the list and the waiting list.
+
+`Sessions`, newest first; tapping one opens its page (Section 11.10):
+
+```text
+2026-12-23 02                          Active
+3/8 matches played · 8 players
+Current: Match 4/8 · Jack + Ben vs Zhe + Li
+
+2026-12-23 01                       Completed
+8/8 matches played · 8 players
+Top: Jack 3–1 · Tony 3–1 · Amy 3–1
+```
+
+`Standings` (Section 13.2):
+
+```text
+Sessions: 2 · Matches played: 16
+#  Player     P  W  L  +/-
+1  Jack       8  6  2  +37
+2  Amy (you)  8  5  3   +9
+3  Tony       8  4  4   +5
+...
+6  Ben *      4  3  1  +11
+...
+P = matches played. * Did not play every session.
+
+By session
+2026-12-23 02 · Winner: Jack 3–1
+2026-12-23 01 · Winner: Jack 3–1
+```
+
+- The page opens on `Sessions` while one of its sessions is active, and on
+  `Standings` otherwise. Each tab has its own link, so going back to the page
+  or sharing its link keeps the tab; the tab does not change by itself while
+  the page is open.
+- `Standings` is shown even with one session, where it matches that
+  session's standings.
+- A session that is being played shows its current match; a completed one
+  shows its top three. In `By session`, each session opens on its own
+  standings.
 
 Administrators also see `Add a player`, `Remove` next to each name, `Edit`,
-`Copy to Next Week` and `Delete Sign-up`, and on the sign-up's date
-`Start Session`, or `Open Session` while its session is active. The link is
-a short one, such as `https://bm.xiti.fyi/s/…`, which opens the sign-up after
-logging in.
+`Copy to Next Week` and `Delete Sign-up`, which are on `List` once the page
+has tabs. On the sign-up's date they see `Start Session` until its first
+session starts; after that, `Sessions` offers `Play Again` whenever none of
+its sessions is active (Section 10.5). The link is a short one, such as
+`https://bm.xiti.fyi/s/…`, which opens the sign-up after logging in.
 
 `Copy for WeChat` text:
 
@@ -989,7 +1073,25 @@ corrected score.
 - Players are ranked by most wins, then by higher point difference.
 - Players with the same wins and point difference share the same rank.
 - Standings are visible to every member of the club.
-- Standings cover one session only; there is no all-time ranking.
+- Standings cover one session only; there is no all-time ranking. A
+  sign-up's standings (Section 13.2) combine its sessions.
+
+### 13.2 Sign-up Standings
+
+A sign-up with sessions also ranks everyone who played in them, on its
+`Standings` tab (Section 11.16).
+
+- Every finished match of every session started from the sign-up counts,
+  including the session being played. Sessions created with `New Session`
+  never count.
+- The ranking rules are those of Section 13.1: most wins, then higher point
+  difference, and equal players share a rank. A player who played fewer
+  matches is not adjusted for it; the table shows each player's matches
+  played, and marks with `*` those who were not in every session.
+- `By session` names each completed session's winner, the player ranked
+  first in that session, with their wins and losses; players sharing first
+  place are all named.
+- Deleting the sign-up removes its standings; each session keeps its own.
 
 ## 14. Language
 
@@ -1375,8 +1477,16 @@ catches pull requests that pass alone but break together.
   players on the list selected, not the waiting list.
 - [ ] A session started from a sign-up is listed on the sign-up's page with
   its state, and its page links back to the sign-up.
-- [ ] While that session is active, `Start Session` becomes `Open Session`,
-  and a second active session cannot be started from the sign-up.
+- [ ] While that session is active, `Start Session` on Home becomes
+  `Open Session`, and a second active session cannot be started from the
+  sign-up.
+- [ ] Once a session has started from a sign-up, its page has the tabs
+  `List`, `Sessions` and `Standings`; before that, it has no tabs.
+- [ ] The sign-up opens on `Sessions` while one of its sessions is active,
+  and on `Standings` otherwise; a session opens on `Matches` while it is
+  active, and on `Standings` once it is completed.
+- [ ] `Sessions` lists the sign-up's sessions newest first, with the current
+  match of the one being played and the top three of completed ones.
 - [ ] `Play Again` on the sign-up's date adds the new session to the same
   sign-up; on a later day it starts an independent session.
 - [ ] Sessions started with `New Session` are independent.
@@ -1410,6 +1520,10 @@ catches pull requests that pass alone but break together.
   updated after every saved or corrected score.
 - [ ] Players are ranked by wins, then point difference; equal players share
   a rank.
+- [ ] A sign-up's `Standings` ranks every player of its sessions over all
+  their finished matches, shows matches played, and marks players who were
+  not in every session.
+- [ ] The viewer's own row is highlighted in both standings.
 
 ### 22.12 Language and Device
 

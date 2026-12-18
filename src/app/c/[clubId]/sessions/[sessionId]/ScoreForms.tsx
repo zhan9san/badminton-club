@@ -135,18 +135,72 @@ function CurrentScoreForm({
   )
 }
 
-export function CorrectScore({ match }: { match: ScoreTarget }) {
+export interface MatchLineProps {
+  number: number
+  labelA: string
+  labelB: string
+  status: 'pending' | 'current' | 'finished'
+  later: boolean
+  scoreA: number | null
+  scoreB: number | null
+  /** Set for administrators: the finished match they can correct. */
+  correct: ScoreTarget | null
+  /** Leaves room for Edit on every line, for administrators. */
+  editColumn: boolean
+}
+
+// One line of the schedule: number, pairs, and the score, Current, Moved to later or vs.
+// Administrators correct a finished match with Edit, which opens the wheels under the line.
+export function MatchLine({ number, labelA, labelB, status, later, scoreA, scoreB, correct, editColumn }: MatchLineProps) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
+  const current = status === 'current'
+  const middle =
+    status === 'finished' ? (
+      <span className="font-semibold whitespace-nowrap tabular-nums">
+        {scoreA} : {scoreB}
+      </span>
+    ) : current || later ? (
+      <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-xs leading-tight text-emerald-800">
+        {t(current ? 'status.current' : 'status.later')}
+      </span>
+    ) : (
+      <span className="text-slate-400">{t('common.vs')}</span>
+    )
+  return (
+    <li className={cx('px-3 py-2.5', current && 'bg-emerald-50')} data-testid="match-row" data-status={status}>
+      <div
+        className={cx(
+          'grid items-center gap-x-2',
+          editColumn ? 'grid-cols-[1.25rem_1fr_minmax(3.5rem,auto)_1fr_2.25rem]' : 'grid-cols-[1.25rem_1fr_minmax(3.5rem,auto)_1fr]',
+        )}
+      >
+        <span className={cx('text-sm tabular-nums', current ? 'font-semibold text-emerald-700' : 'text-slate-500')}>
+          {number}
+        </span>
+        <span className={cx('text-right break-words', current && 'font-medium')}>{labelA}</span>
+        <span className="text-center">{middle}</span>
+        <span className={cx('break-words', current && 'font-medium')}>{labelB}</span>
+        {editColumn && (
+          <span className="text-right">
+            {correct && !open && (
+              <button type="button" className={cx(ui.link, 'text-sm')} onClick={() => setOpen(true)}>
+                <span aria-hidden>{t('common.edit')}</span>
+                <span className="sr-only">{t('session.editResult')}</span>
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+      {correct && open && <CorrectScoreForm match={correct} onClose={() => setOpen(false)} />}
+    </li>
+  )
+}
+
+function CorrectScoreForm({ match, onClose }: { match: ScoreTarget; onClose: () => void }) {
+  const { t } = useT()
   const [a, setA] = useState(match.scoreA ?? START)
   const [b, setB] = useState(match.scoreB ?? START)
-  if (!open) {
-    return (
-      <button type="button" className={cx(ui.link, 'text-sm')} onClick={() => setOpen(true)}>
-        {t('session.editResult')}
-      </button>
-    )
-  }
   return (
     <ActionForm
       action={correctResultAction}
@@ -156,12 +210,12 @@ export function CorrectScore({ match }: { match: ScoreTarget }) {
         new: `${match.labelA} ${a} : ${b} ${match.labelB}`,
       })}
       onDone={(state) => {
-        if (!state.error) setOpen(false)
+        if (!state.error) onClose()
       }}
     >
       <ScoreWheels match={match} a={a} b={b} setA={setA} setB={setB} />
       <div className="flex gap-2">
-        <button type="button" className={cx(ui.button, ui.secondary)} onClick={() => setOpen(false)}>
+        <button type="button" className={cx(ui.button, ui.secondary)} onClick={onClose}>
           {t('common.cancel')}
         </button>
         <SubmitButton>{t('common.save')}</SubmitButton>

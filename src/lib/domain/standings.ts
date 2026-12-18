@@ -55,3 +55,29 @@ export function computeStandings(playerIds: string[], matches: ScoredMatch[]): S
   })
   return sorted
 }
+
+export interface SessionResults {
+  players: string[]
+  matches: ScoredMatch[]
+}
+
+// A sign-up's standings: everyone who played in its sessions, over all their finished matches,
+// ranked like a session. `missed` lists the players who were not in every session.
+export function combineStandings(sessions: SessionResults[]): { rows: StandingRow[]; missed: string[] } {
+  const sessionsPlayed = new Map<string, number>()
+  for (const session of sessions) {
+    for (const playerId of new Set(session.players)) sessionsPlayed.set(playerId, (sessionsPlayed.get(playerId) ?? 0) + 1)
+  }
+  return {
+    rows: computeStandings(
+      [...sessionsPlayed.keys()],
+      sessions.flatMap((s) => s.matches),
+    ),
+    missed: [...sessionsPlayed].filter(([, count]) => count < sessions.length).map(([playerId]) => playerId),
+  }
+}
+
+// The players ranked first, who share the top place; none before a match is finished.
+export function leaders(rows: StandingRow[]): StandingRow[] {
+  return rows.filter((row) => row.rank === 1 && row.played > 0)
+}

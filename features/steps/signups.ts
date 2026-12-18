@@ -68,6 +68,24 @@ Given('a session {string} was started from sign-up {string}', async ({ world }, 
   world.sessions.set(title, { id, clubId: signup.clubId })
 })
 
+// As Play Again does on the sign-up's date, with other players.
+Given(
+  'a session {string} was started from sign-up {string} with players {string}',
+  async ({ world }, title: string, name: string, list: string) => {
+    const signup = world.signup(name)
+    const club = clubOf(world, name)
+    const playerIds = names(list).map((player) => world.playerId(club, player))
+    const id = confirmSession(world.ctx(), world.adminOf(club), signup.clubId, {
+      title,
+      date: signupDate(world, name),
+      playerIds,
+      schedule: generateSchedule(playerIds),
+      signupId: signup.id,
+    })
+    world.sessions.set(title, { id, clubId: signup.clubId })
+  },
+)
+
 // Clubs in the tests are in Asia/Shanghai, 8 hours ahead of UTC all year.
 Given('the time is {string} on the day of sign-up {string}', async ({ world }, time: string, name: string) => {
   const at = Date.parse(`${signupDate(world, name)}T${time}:00+08:00`)
@@ -162,4 +180,12 @@ Then('the sign-up lists the sessions {string}', async ({ world }, list: string) 
     await expect(rows.nth(i)).toContainText(title)
     await expect(rows.nth(i)).toContainText(state)
   }
+})
+
+// The players in the sign-up's standings as shown, in any order: "(you)" marks the viewer and
+// "*" a player who missed a session.
+Then('the sign-up standings list {string}', async ({ world }, list: string) => {
+  const shown = await world.page.getByTestId('standing-row').locator('td:nth-child(2)').allTextContents()
+  expect(shown.map((text) => text.replace(/\s+/g, ' ').trim()).sort()).toEqual(names(list).sort())
+  await expect(world.page.getByTestId('standings').locator('th')).toHaveText(['#', 'Player', 'P', 'W', 'L', '+/-'])
 })

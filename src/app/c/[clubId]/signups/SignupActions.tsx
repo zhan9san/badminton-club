@@ -8,19 +8,21 @@ import type { MyPlace, SignupView } from '@/lib/server/signups'
 
 // What the viewer can do on a sign-up: sign up, join the waiting list or cancel, with their
 // place on it; and for administrators on the day, Start Session, or Open Session while its
-// session is being played.
+// session is being played, unless the page lists the sign-up's sessions (`withSession` false).
 export function SignupActions({
   signup,
   mine,
   meActive,
   isAdmin,
   t,
+  withSession = true,
 }: {
   signup: SignupView
   mine: MyPlace
   meActive: boolean
   isAdmin: boolean
   t: Translate
+  withSession?: boolean
 }) {
   const canCancel = mine.kind !== 'none' && (signup.phase === 'open' || signup.phase === 'closed')
   const status =
@@ -59,7 +61,7 @@ export function SignupActions({
           )}
         </ActionForm>
       )}
-      {isAdmin && signup.isToday && (
+      {isAdmin && signup.isToday && withSession && (
         <Link
           href={
             signup.liveSessionId
