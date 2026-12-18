@@ -3,22 +3,38 @@ import { notFound } from 'next/navigation'
 import { addToSignupAction, copyToNextWeekAction, deleteSignupAction, removeFromSignupAction } from '@/app/actions/signups'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { CopyButton } from '@/components/CopyButton'
+import { StandingsTable } from '@/components/StandingsTable'
+import { chosenTab } from '@/components/chosenTab'
+import { Tabs } from '@/components/Tabs'
 import { cx, ui } from '@/components/ui'
+import { pairLabel } from '@/lib/domain/format'
 import { copyText } from '@/lib/domain/signups'
+import { leaders, type StandingRow } from '@/lib/domain/standings'
 import { orNotFound } from '@/lib/server/pages'
-import { signupDetail } from '@/lib/server/signups'
+import { signupDetail, type SignupSession } from '@/lib/server/signups'
 import { getCtx, getT, requireViewer, siteUrl } from '@/lib/server/web'
 import { SignupActions, signupHeading } from '../SignupActions'
 import { EditSignup } from '../SignupForm'
 
-export default async function SignupPage({ params }: { params: Promise<{ clubId: string; signupId: string }> }) {
+const TABS = ['list', 'sessions', 'standings'] as const
+
+export default async function SignupPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ clubId: string; signupId: string }>
+  searchParams: Promise<{ tab?: string }>
+}) {
   const { clubId, signupId } = await params
   const viewer = await requireViewer()
   const ctx = await getCtx()
   const { t } = await getT()
   const detail = orNotFound(() => signupDetail(ctx, viewer.accountId, signupId))
-  const { signup, me } = detail
+  const { signup, me, sessions, standings, names } = detail
   if (signup.clubId !== clubId) notFound()
+  const base = `/c/${clubId}/signups/${signup.id}`
+  // Tabs appear once a session has started from the sign-up.
+  const hasTabs = sessions.length > 0
   const link = `${await siteUrl()}/s/${signup.id}`
   const text = copyText(
     {
@@ -30,10 +46,12 @@ export default async function SignupPage({ params }: { params: Promise<{ clubId:
     },
     t,
   )
+  const record = (rows: StandingRow[]) =>
+    rows.map((row) => `${names[row.playerId] ?? '?'} ${row.wins}–${row.losses}`).join(' · ')
 
-  const names = (entries: { playerId: string; name: string }[], testId: string) => (
+  const entries = (list: { playerId: string; name: string }[], testId: string) => (
     <ol className={ui.list} data-testid={testId}>
-      {entries.map((entry, index) => (
+      {list.map((entry, index) => (
         <li key={entry.playerId} className={cx(ui.row, 'py-2')}>
           <span data-testid="signup-name">
             {index + 1}. {entry.name}
@@ -53,48 +71,16 @@ export default async function SignupPage({ params }: { params: Promise<{ clubId:
     </ol>
   )
 
-  return (
-    <main className={ui.page}>
-      <h1 className="mb-1 text-xl font-semibold">{signupHeading(signup, t, false)}</h1>
-      {signup.venue && <p className="mb-1">{signup.venue}</p>}
-      <p className={ui.muted}>
-        {t('signup.closes', { time: signup.deadline })} · {t(`signup.phase.${signup.phase}`)}
-      </p>
-
-      <SignupActions signup={signup} mine={me.place} meActive={me.active} isAdmin={me.isAdmin} t={t} />
-      <CopyButton text={text} label={t('signup.copy')} className="mt-2 w-full" />
-
-      {detail.sessions.length > 0 && (
-        <>
-          <h2 className={ui.h2}>{t('sessions.title')}</h2>
-          <ul className={ui.list} data-testid="signup-sessions">
-            {detail.sessions.map((s) => (
-              <li key={s.id}>
-                <Link href={`/c/${clubId}/sessions/${s.id}`} className="block px-4 py-3" data-testid="signup-session">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{s.title}</span>
-                    <span
-                      className={s.status === 'active' ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800' : ui.badge}
-                    >
-                      {t(s.status === 'active' ? 'sessions.active' : 'sessions.completed')}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {t('sessions.progress', { finished: s.finished, total: s.matchCount })}
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+  const listTab = (
+    <>
+      <CopyButton text={text} label={t('signup.copy')} className={cx(hasTabs ? 'mt-4' : 'mt-2', 'w-full')} />
 
       <h2 className={ui.h2}>{t('signup.count', { count: signup.list.length, spots: signup.spots })}</h2>
-      {signup.list.length === 0 ? <p className={ui.card}>{t('signup.listEmpty')}</p> : names(signup.list, 'signup-list')}
+      {signup.list.length === 0 ? <p className={ui.card}>{t('signup.listEmpty')}</p> : entries(signup.list, 'signup-list')}
       {signup.waiting.length > 0 && (
         <>
           <h2 className={ui.h2}>{t('signup.waitingTitle')}</h2>
-          {names(signup.waiting, 'signup-waiting')}
+          {entries(signup.waiting, 'signup-waiting')}
         </>
       )}
 
@@ -141,7 +127,7 @@ export default async function SignupPage({ params }: { params: Promise<{ clubId:
           </ActionForm>
           <ActionForm
             action={deleteSignupAction}
-            confirm={t(detail.sessions.length > 0 ? 'signup.deleteConfirmSessions' : 'signup.deleteConfirm', {
+            confirm={t(hasTabs ? 'signup.deleteConfirmSessions' : 'signup.deleteConfirm', {
               count: signup.list.length + signup.waiting.length,
             })}
             confirmLabel={t('signup.delete')}
@@ -153,6 +139,144 @@ export default async function SignupPage({ params }: { params: Promise<{ clubId:
             </SubmitButton>
           </ActionForm>
         </div>
+      )}
+    </>
+  )
+
+  const sessionLine = (s: SignupSession) =>
+    s.current
+      ? t('signup.sessionCurrent', {
+          n: s.current.number,
+          total: s.matchCount,
+          a: pairLabel(s.current.teamA, names),
+          b: pairLabel(s.current.teamB, names),
+        })
+      : null
+
+  const sessionsTab = (
+    <>
+      <ul className={cx(ui.list, 'mt-4')} data-testid="signup-sessions">
+        {sessions.map((s) => {
+          const top = s.standings.filter((row) => row.played > 0).slice(0, 3)
+          return (
+            <li key={s.id}>
+              <Link href={`/c/${clubId}/sessions/${s.id}`} className="flex items-center gap-3 px-4 py-3" data-testid="signup-session">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{s.title}</span>
+                    <span
+                      className={s.status === 'active' ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800' : ui.badge}
+                    >
+                      {t(s.status === 'active' ? 'sessions.active' : 'sessions.completed')}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {t('sessions.progress', { finished: s.finished, total: s.matchCount })} ·{' '}
+                    {t('signup.sessionPlayers', { count: s.playerCount })}
+                  </p>
+                  {s.current ? (
+                    <p className="mt-1 text-sm">{sessionLine(s)}</p>
+                  ) : (
+                    top.length > 0 && <p className="mt-1 text-sm">{t('signup.sessionTop', { list: record(top) })}</p>
+                  )}
+                </div>
+                <span aria-hidden className="text-xl text-slate-400">
+                  ›
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+      {me.isAdmin && signup.isToday && !signup.liveSessionId && sessions.length > 0 && (
+        <Link href={`/c/${clubId}/sessions/new?from=${sessions[0].id}`} className={cx(ui.button, ui.primary, 'mt-3 w-full')}>
+          {t('session.playAgain')}
+        </Link>
+      )}
+    </>
+  )
+
+  const standingsTab = (
+    <>
+      <p className={cx(ui.muted, 'mt-4 mb-2')}>
+        {t('signup.standingsSummary', { sessions: sessions.length, matches: standings.finished })}
+      </p>
+      {standings.finished > 0 ? (
+        <>
+          <StandingsTable
+            rows={standings.rows}
+            names={names}
+            myPlayerId={me.playerId}
+            t={t}
+            played
+            missed={standings.missed}
+          />
+          <p className={cx(ui.muted, 'mt-2')}>
+            {t('standings.playedNote')}
+            {standings.missed.length > 0 && <> {t('standings.missedNote')}</>}
+          </p>
+        </>
+      ) : (
+        <p className={ui.muted}>{t('session.noResults')}</p>
+      )}
+
+      <h2 className={ui.h2}>{t('signup.bySession')}</h2>
+      <ul className={ui.list} data-testid="signup-by-session">
+        {sessions.map((s) => {
+          const first = leaders(s.standings)
+          const line =
+            sessionLine(s) ??
+            (first.length ? t(first.length > 1 ? 'signup.winners' : 'signup.winner', { list: record(first) }) : null)
+          return (
+            <li key={s.id}>
+              <Link href={`/c/${clubId}/sessions/${s.id}?tab=standings`} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="min-w-0">
+                  {s.title}
+                  {line && <> · {line}</>}
+                </span>
+                <span aria-hidden className="text-xl text-slate-400">
+                  ›
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+
+  return (
+    <main className={ui.page}>
+      <h1 className="mb-1 text-xl font-semibold">{signupHeading(signup, t, false)}</h1>
+      {signup.venue && <p className="mb-1">{signup.venue}</p>}
+      <p className={ui.muted}>
+        {t('signup.closes', { time: signup.deadline })} · {t(`signup.phase.${signup.phase}`)}
+      </p>
+
+      <SignupActions
+        signup={signup}
+        mine={me.place}
+        meActive={me.active}
+        isAdmin={me.isAdmin}
+        t={t}
+        withSession={!hasTabs}
+      />
+
+      {hasTabs ? (
+        <Tabs
+          label={t('signup.tabs')}
+          base={base}
+          chosen={chosenTab((await searchParams).tab, TABS)}
+          // It opens on the session being played, and otherwise on the results.
+          fallback={signup.liveSessionId ? 'sessions' : 'standings'}
+          items={[
+            { key: 'list', label: t('signup.tabList'), count: `${signup.list.length}/${signup.spots}`, panel: listTab },
+            { key: 'sessions', label: t('signup.tabSessions'), count: String(sessions.length), panel: sessionsTab },
+            { key: 'standings', label: t('signup.tabStandings'), panel: standingsTab },
+          ]}
+        />
+      ) : (
+        listTab
       )}
     </main>
   )

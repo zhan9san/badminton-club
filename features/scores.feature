@@ -71,20 +71,24 @@ Feature: Scores and standings
 
   Scenario: A saved score decides the winner and the standings rank by wins, then point difference
     When I open the session "Week 1"
-    And I save the score 21 to 10 for the current match
+    Then the "Matches" tab is open
+    When I save the score 21 to 10 for the current match
+    And I open the "Standings" tab
     Then I see "Standings after Match 1/5"
     And the standings are:
-      | rank | player | W | L | +/- |
-      | 1    | Jack   | 1 | 0 | +11 |
-      | 1    | Amy    | 1 | 0 | +11 |
-      | 3    | Wang   | 0 | 0 | 0   |
-      | 4    | Kevin  | 0 | 1 | -11 |
-      | 4    | Tony   | 0 | 1 | -11 |
-    When I save the score 21 to 19 for the current match
+      | rank | player     | W | L | +/- |
+      | 1    | Jack (you) | 1 | 0 | +11 |
+      | 1    | Amy        | 1 | 0 | +11 |
+      | 3    | Wang       | 0 | 0 | 0   |
+      | 4    | Kevin      | 0 | 1 | -11 |
+      | 4    | Tony       | 0 | 1 | -11 |
+    When I open the "Matches" tab
+    And I save the score 21 to 19 for the current match
+    And I open the "Standings" tab
     Then the standings are:
-      | rank | player | W | L | +/- |
-      | 1    | Jack   | 2 | 0 | +13 |
-      | 2    | Amy    | 1 | 1 | +9  |
+      | rank | player     | W | L | +/- |
+      | 1    | Jack (you) | 2 | 0 | +13 |
+      | 2    | Amy        | 1 | 1 | +9  |
       | 3    | Kevin  | 1 | 1 | -9  |
       | 4    | Wang   | 0 | 1 | -2  |
       | 5    | Tony   | 0 | 1 | -11 |
@@ -96,22 +100,24 @@ Feature: Scores and standings
     Then I see "Replace the saved score Jack + Amy 21 : 10 Kevin + Tony with Jack + Amy 10 : 21 Kevin + Tony?"
     When I confirm
     Then match 1 shows "10 : 21"
-    And the standings are:
-      | rank | player | W | L | +/- |
-      | 1    | Kevin  | 1 | 0 | +11 |
-      | 1    | Tony   | 1 | 0 | +11 |
-      | 3    | Wang   | 0 | 0 | 0   |
-      | 4    | Jack   | 0 | 1 | -11 |
-      | 4    | Amy    | 0 | 1 | -11 |
+    When I open the "Standings" tab
+    Then the standings are:
+      | rank | player     | W | L | +/- |
+      | 1    | Kevin      | 1 | 0 | +11 |
+      | 1    | Tony       | 1 | 0 | +11 |
+      | 3    | Wang       | 0 | 0 | 0   |
+      | 4    | Jack (you) | 0 | 1 | -11 |
+      | 4    | Amy        | 0 | 1 | -11 |
 
   Scenario: Members cannot save or edit scores
     Given match 1 of session "Week 1" ended 21:10
     And "Lily" is a member of club "Wed"
     And I am logged in as "Lily"
     When I open the session "Week 1"
-    Then I see "Standings after Match 1/5"
-    And I do not see a "Save Result and Open Next Match" button
+    Then I do not see a "Save Result and Open Next Match" button
     And I do not see "Edit Result"
+    When I open the "Standings" tab
+    Then I see "Standings after Match 1/5"
 
   Scenario: A stale save from a second admin is rejected instead of overwriting
     Given "Amy" is an admin of club "Wed"

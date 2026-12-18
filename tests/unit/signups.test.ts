@@ -350,7 +350,12 @@ describe('sessions of a sign-up', () => {
       venue: 'City Hall',
     })
     const detail = signupDetail(ctx, club.members.Amy.viewer.accountId, club.signupId)
-    expect(detail.sessions).toEqual([{ id: sessionId, title: 'Wed', status: 'active', finished: 0, matchCount: 5 }])
+    expect(detail.sessions).toMatchObject([
+      { id: sessionId, title: 'Wed', status: 'active', finished: 0, matchCount: 5, playerCount: 5, current: { number: 1 } },
+    ])
+    expect(detail.sessions[0]).not.toHaveProperty('matches')
+    expect(detail.standings).toMatchObject({ finished: 0, missed: [] })
+    expect(detail.standings.rows).toHaveLength(5)
     expect(detail.signup.liveSessionId).toBe(sessionId)
     expect(homeSignups(ctx, club.admin.accountId, club.clubId).signups[0].liveSessionId).toBe(sessionId)
   })
@@ -363,7 +368,7 @@ describe('sessions of a sign-up', () => {
     playOneAndEnd(ctx, club.admin.accountId, first)
     expect(signupDetail(ctx, club.admin.accountId, club.signupId).signup.liveSessionId).toBeNull()
     start(ctx, club, { signup: club.signupId })
-    expect(signupDetail(ctx, club.admin.accountId, club.signupId).sessions.map((s) => s.status)).toEqual(['completed', 'active'])
+    expect(signupDetail(ctx, club.admin.accountId, club.signupId).sessions.map((s) => s.status)).toEqual(['active', 'completed'])
   })
 
   test('Play Again on the sign-up date keeps the new session in the sign-up; on a later day it is independent', () => {
@@ -377,6 +382,37 @@ describe('sessions of a sign-up', () => {
     const nextDay = { ...ctx, now: ctx.now + 24 * HOUR }
     expect(newSessionStart(nextDay, club.admin.accountId, club.clubId, again).signupId).toBeUndefined()
     expect(signupDetail(ctx, club.admin.accountId, club.signupId).sessions).toHaveLength(2)
+  })
+
+  test("the sign-up's standings add up all its sessions and mark who missed one", () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const first = start(ctx, club, { signup: club.signupId })
+    playOneAndEnd(ctx, club.admin.accountId, first)
+    // The second session swaps one player for Wang.
+    const players = sessionDetail(ctx, club.admin.accountId, first).players
+    const second = players.slice(0, 4).concat(club.ids.Wang)
+    const again = confirmSession(ctx, club.admin.accountId, club.clubId, {
+      title: 'Wed 2',
+      date: '2026-12-15',
+      playerIds: second,
+      schedule: generateSchedule(second),
+      signupId: club.signupId,
+    })
+    const match = get<{ id: string }>(ctx.db, 'SELECT id FROM matches WHERE session_id = ? AND match_number = 1', again)!
+    saveResult(ctx, club.admin.accountId, { matchId: match.id, scoreA: 21, scoreB: 19, expectedVersion: 0 })
+
+    const detail = signupDetail(ctx, club.members.Amy.viewer.accountId, club.signupId)
+    expect(detail.sessions.map((s) => [s.title, s.finished, s.current?.number ?? null])).toEqual([
+      ['Wed 2', 1, 2],
+      ['Wed', 1, null],
+    ])
+    expect(detail.standings.finished).toBe(2)
+    expect(detail.standings.missed.sort()).toEqual([players[4], club.ids.Wang].sort())
+    expect(detail.standings.rows.map((r) => r.playerId).sort()).toEqual([...players, club.ids.Wang].sort())
+    const played = detail.standings.rows.reduce((sum, r) => sum + r.played, 0)
+    expect(played).toBe(8)
+    expect(detail.names[club.ids.Wang]).toBeTruthy()
   })
 
   test("sessions from New Session are independent, and another club's sign-up is ignored", () => {

@@ -199,3 +199,22 @@ Then('the latest email to {string} contains {string}', async ({ world }, alias: 
   const mail = world.latestEmail(alias)
   expect(`${mail?.subject}\n${mail?.body}`).toContain(text)
 })
+
+// ---------- Tabs ----------
+
+function tab(world: { page: import('@playwright/test').Page }, name: string) {
+  return world.page.getByTestId('tabs').getByRole('link', { name: new RegExp(`^${name}\\b`) })
+}
+
+When('I open the {string} tab', async ({ world }, name: string) => {
+  await tab(world, name).click()
+  await expect(tab(world, name)).toHaveAttribute('aria-current', 'page')
+})
+
+Then('the {string} tab is open', async ({ world }, name: string) => {
+  await expect(tab(world, name)).toHaveAttribute('aria-current', 'page')
+})
+
+Then('there are no tabs', async ({ world }) => {
+  await expect(world.page.getByTestId('tabs')).toHaveCount(0)
+})

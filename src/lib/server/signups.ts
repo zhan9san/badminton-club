@@ -17,7 +17,9 @@ import {
   type Phase,
   type SignupTimes,
 } from '@/lib/domain/signups'
-import { clubById, membership, playerById, requireAdmin, requireMember, type ClubRow } from './clubs'
+import type { Side } from '@/lib/domain/scores'
+import { combineStandings, computeStandings, type SessionResults, type StandingRow } from '@/lib/domain/standings'
+import { clubById, membership, playerById, playerNames, requireAdmin, requireMember, type ClubRow } from './clubs'
 import type { Ctx } from './context'
 import { all, get, newId, run, tx } from './db'
 import { AppError } from './errors'
@@ -73,6 +75,18 @@ export interface SignupSession {
   status: 'active' | 'completed'
   finished: number
   matchCount: number
+  playerCount: number
+  /** The match being played, while the session is active. */
+  current: { number: number; teamA: string[]; teamB: string[] } | null
+  /** The session's standings, ranked. */
+  standings: StandingRow[]
+}
+
+export interface SignupStandings {
+  rows: StandingRow[]
+  /** Players who were not in every session of the sign-up. */
+  missed: string[]
+  finished: number
 }
 
 // Where the viewer stands: not on it, on the list, or waiting at a place (1 is next).
@@ -121,16 +135,59 @@ function toView(ctx: Ctx, row: SignupRow, club: ClubRow, entries = entriesOf(ctx
   }
 }
 
-// The sessions started from a sign-up, in the order they started.
-function sessionsOf(ctx: Ctx, signupId: string): SignupSession[] {
-  return all<{ id: string; title: string; status: SignupSession['status']; finished: number; match_count: number }>(
+interface SessionMatchRow {
+  match_number: number
+  status: 'pending' | 'current' | 'finished'
+  a1: string
+  a2: string
+  b1: string
+  b2: string
+  score_a: number | null
+  score_b: number | null
+  winner: Side | null
+}
+
+// The sessions started from a sign-up, newest first, each with its players and matches.
+function sessionsOf(ctx: Ctx, signupId: string): (SignupSession & SessionResults)[] {
+  const sessions = all<{ id: string; title: string; status: SignupSession['status'] }>(
     ctx.db,
-    `SELECT s.id, s.title, s.status,
-       (SELECT COUNT(*) FROM matches m WHERE m.session_id = s.id AND m.status = 'finished') AS finished,
-       (SELECT COUNT(*) FROM matches m WHERE m.session_id = s.id) AS match_count
-     FROM sessions s WHERE s.signup_id = ? ORDER BY s.created_at, s.rowid`,
+    'SELECT id, title, status FROM sessions WHERE signup_id = ? ORDER BY created_at DESC, rowid DESC',
     signupId,
-  ).map((r) => ({ id: r.id, title: r.title, status: r.status, finished: r.finished, matchCount: r.match_count }))
+  )
+  return sessions.map((session) => {
+    const players = all<{ player_id: string }>(
+      ctx.db,
+      'SELECT player_id FROM session_players WHERE session_id = ? ORDER BY position',
+      session.id,
+    ).map((r) => r.player_id)
+    const rows = all<SessionMatchRow>(
+      ctx.db,
+      `SELECT match_number, status, a1, a2, b1, b2, score_a, score_b, winner FROM matches
+       WHERE session_id = ? ORDER BY match_number`,
+      session.id,
+    )
+    const matches = rows.map((m) => ({
+      status: m.status,
+      teamA: [m.a1, m.a2],
+      teamB: [m.b1, m.b2],
+      scoreA: m.score_a,
+      scoreB: m.score_b,
+      winner: m.winner,
+    }))
+    const current = rows.find((m) => m.status === 'current')
+    return {
+      id: session.id,
+      title: session.title,
+      status: session.status,
+      finished: rows.filter((m) => m.status === 'finished').length,
+      matchCount: rows.length,
+      playerCount: players.length,
+      current: current ? { number: current.match_number, teamA: [current.a1, current.a2], teamB: [current.b1, current.b2] } : null,
+      standings: computeStandings(players, matches),
+      players,
+      matches,
+    }
+  })
 }
 
 function placeOf(view: SignupView, playerId: string): MyPlace {
@@ -323,12 +380,19 @@ export function signupDetail(ctx: Ctx, accountId: string, signupId: string) {
         club.id,
       ).filter((p) => !on.has(p.id))
     : []
+  const sessions = sessionsOf(ctx, signup.id)
+  const standings: SignupStandings = {
+    ...combineStandings(sessions),
+    finished: sessions.reduce((sum, s) => sum + s.finished, 0),
+  }
   return {
     signup: view,
     clubName: club.name,
     me: { playerId: me.id, active: !!me.active, isAdmin, place: placeOf(view, me.id) },
     addable,
-    sessions: sessionsOf(ctx, signup.id),
+    sessions: sessions.map(({ players: _players, matches: _matches, ...session }): SignupSession => session),
+    standings,
+    names: sessions.length ? playerNames(ctx, club.id) : {},
   }
 }
 

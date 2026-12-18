@@ -136,8 +136,10 @@ Feature: Session flow
     Then I see "End this session? 7 unplayed matches will be removed. Finished matches still count."
     When I confirm
     Then I see "This session is completed."
+    And the "Matches" tab is open
     And the session shows 2 matches
-    And I see "Standings after Match 2/2"
+    When I open the "Standings" tab
+    Then I see "Final standings"
 
   Scenario: A session with no finished matches can be deleted instead of ended
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
@@ -184,7 +186,9 @@ Feature: Session flow
     When 1 hour passes
     And I open the session "Week 1"
     Then I see "This session ended automatically 12 hours after it started."
-    And the session shows 3 matches
+    And the "Standings" tab is open
+    When I open the "Matches" tab
+    Then the session shows 3 matches
     And session "Week 1" is completed
     And I do not see "Ends automatically"
 

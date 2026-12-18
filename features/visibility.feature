@@ -13,11 +13,12 @@ Feature: Visibility
     When I open the sessions page of club "Wed"
     Then I see "Week 1"
     When I open the session "Week 1"
-    Then I see "Standings after Match 1/5"
-    And I see "Current: Match 2/5"
+    Then I see "Current: Match 2/5"
     And I do not see a "Save Result and Open Next Match" button
     And I do not see a "End Session" button
     And I do not see "Edit Result"
+    When I open the "Standings" tab
+    Then I see "Standings after Match 1/5"
 
   Scenario: My Matches shows only my own matches
     Given I am logged in as "Amy"

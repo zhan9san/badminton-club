@@ -218,7 +218,7 @@ Feature: Sign-ups
     And I click "Confirm and Start"
     Then I see "Current: Match 1/5"
     When I follow the link to the session's sign-up
-    Then the sign-up lists the sessions "First (Completed), Second (Active)"
+    Then the sign-up lists the sessions "Second (Active), First (Completed)"
 
   Scenario: Deleting a sign-up keeps its sessions and their scores
     Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
@@ -228,6 +228,7 @@ Feature: Sign-ups
     And a session "First" was started from sign-up "Today"
     And all matches of session "First" are scored
     When I open the sign-up "Today"
+    And I open the "List" tab
     And I click "Delete Sign-up"
     Then I see "Its sessions and their scores are kept."
     When I confirm
@@ -235,6 +236,57 @@ Feature: Sign-ups
     When I open the session "First"
     Then I see "This session is completed."
     And I do not see "From sign-up"
+
+  Scenario: Once a session starts, the sign-up has tabs and opens on what is happening
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
+    And I am logged in as "Amy"
+    And the time is "19:00" on the day of sign-up "Today"
+    When I open the sign-up "Today"
+    Then there are no tabs
+    And the sign-up list is "Jack, Amy, Wang, Zhe, Tony"
+    Given a session "First" was started from sign-up "Today"
+    And the first 2 matches of session "First" are scored
+    When I open the sign-up "Today"
+    Then the "Sessions" tab is open
+    And I see "Current: Match 3/5 · "
+    And I do not see "Copy for WeChat"
+    When I open the "List" tab
+    Then the sign-up list is "Jack, Amy, Wang, Zhe, Tony"
+    And I see "Copy for WeChat"
+    When I open the "Standings" tab
+    Then I see "Sessions: 1 · Matches played: 2"
+    And the sign-up standings list "Jack, Amy (you), Wang, Zhe, Tony"
+    Given all matches of session "First" are scored
+    When I open the sign-up "Today"
+    Then the "Standings" tab is open
+    And I see "Winner"
+    When I open the "Sessions" tab
+    And I open the session "First" from the sign-up
+    Then the "Standings" tab is open
+    And I see "Final standings"
+
+  Scenario: The sign-up's standings add up its sessions and mark who missed one
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
+    And I am logged in as "Jack"
+    And the time is "19:00" on the day of sign-up "Today"
+    And a session "First" was started from sign-up "Today"
+    And all matches of session "First" are scored
+    When I open the sign-up "Today"
+    And I open the "Sessions" tab
+    Then I see "Top: "
+    And I see "Play Again"
+    Given a session "Second" was started from sign-up "Today" with players "Jack, Amy, Wang, Zhe, Li"
+    And the first 1 matches of session "Second" are scored
+    When I open the sign-up "Today"
+    Then the "Sessions" tab is open
+    And the sign-up lists the sessions "Second (Active), First (Completed)"
+    And I do not see "Play Again"
+    When I open the "Standings" tab
+    Then I see "Sessions: 2 · Matches played: 6"
+    And I see "* Did not play every session."
+    And the sign-up standings list "Jack (you), Amy, Wang, Zhe, Tony *, Li *"
 
   Scenario: Start Session is offered only on the sign-up's date
     Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
