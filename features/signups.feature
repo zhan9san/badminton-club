@@ -204,21 +204,39 @@ Feature: Sign-ups
     When I open the session "First" from the sign-up
     Then I see "Current: Match 3/5"
 
-  Scenario: Play Again on the day adds the new session to the same sign-up
+  Scenario: Clone Session on the day lines up the next session of the same sign-up
     Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
     And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
     And I am logged in as "Jack"
     And the time is "19:00" on the day of sign-up "Today"
     And a session "First" was started from sign-up "Today"
-    And all matches of session "First" are scored
     When I open the session "First"
-    And I click "Play Again"
+    And I click "Clone Session"
+    Then I see "is up next."
+    When I follow the link to the session's sign-up
+    Then the "Sessions" tab is open
+    And the sign-up lists the sessions "02 (Up next), First (Active)"
+    And I see "Starts after First"
+    Given all matches of session "First" are scored
+    When I open the sign-up "Today"
+    Then the sign-up lists the sessions "02 (Active), First (Completed)"
+    When I open the "Standings" tab
+    Then I see "Sessions: 2 · Matches played: 5"
+
+  Scenario: Start Session while a session of the sign-up is played lines up the new one
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
+    And I am logged in as "Jack"
+    And the time is "19:00" on the day of sign-up "Today"
+    And a session "First" was started from sign-up "Today"
+    When I open the sign-up "Today"
+    And I click "Start Session"
     And I fill "Session name" with "Second"
     And I click "Generate Full Schedule"
     And I click "Confirm and Start"
-    Then I see "Current: Match 1/5"
+    Then I see "Up next: starts when First ends."
     When I follow the link to the session's sign-up
-    Then the sign-up lists the sessions "Second (Active), First (Completed)"
+    Then the sign-up lists the sessions "Second (Up next), First (Active)"
 
   Scenario: Deleting a sign-up keeps its sessions and their scores
     Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
@@ -276,13 +294,12 @@ Feature: Sign-ups
     When I open the sign-up "Today"
     And I open the "Sessions" tab
     Then I see "Top: "
-    And I see "Play Again"
+    And I see "Start Session"
     Given a session "Second" was started from sign-up "Today" with players "Jack, Amy, Wang, Zhe, Li"
     And the first 1 matches of session "Second" are scored
     When I open the sign-up "Today"
     Then the "Sessions" tab is open
     And the sign-up lists the sessions "Second (Active), First (Completed)"
-    And I do not see "Play Again"
     When I open the "Standings" tab
     Then I see "Sessions: 2 · Matches played: 6"
     And I see "* Did not play every session."

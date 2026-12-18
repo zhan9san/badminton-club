@@ -141,6 +141,10 @@ Then("the session name is today's date and {string}", async ({ world }, number: 
   await expect(world.page.getByLabel('Session name', { exact: true })).toHaveValue(`${world.today(club)} ${number}`)
 })
 
+When('I untick the player {string}', async ({ world }, name: string) => {
+  await world.page.getByRole('checkbox', { name, exact: true }).uncheck()
+})
+
 Then('only the players {string} are ticked', async ({ world }, list: string) => {
   await expect(world.page.getByLabel('Session name', { exact: true })).toBeVisible()
   const ticked = await world.page

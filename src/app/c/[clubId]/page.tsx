@@ -51,6 +51,17 @@ export default async function ClubHomePage({ params }: { params: Promise<{ clubI
           {isAdmin && <p className="mt-2 text-sm underline">{t('card.enterScore')}</p>}
         </Link>
       ))}
+      {home.next.map((card) => (
+        <Link
+          key={card.sessionId}
+          href={`${base}/sessions/${card.sessionId}`}
+          className="mb-3 block rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900"
+          data-testid="next-session-card"
+        >
+          <p className="font-semibold">{card.title}</p>
+          <p className="mt-1">{t('card.nextSession', { n: card.firstMatchNumber, total: card.matchCount })}</p>
+        </Link>
+      ))}
       {signups.signups.map((signup) => (
         <section key={signup.id} className={cx(ui.card, 'mb-3')} data-testid="signup-card">
           <Link href={`${base}/signups/${signup.id}`} className="block">

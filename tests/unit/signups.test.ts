@@ -360,18 +360,42 @@ describe('sessions of a sign-up', () => {
     expect(homeSignups(ctx, club.admin.accountId, club.clubId).signups[0].liveSessionId).toBe(sessionId)
   })
 
-  test('a sign-up has one active session at a time', () => {
+  test('a sign-up plays its sessions one at a time: one started while another is played is up next', () => {
     const ctx = testCtx()
     const club = signedUp(ctx)
     const first = start(ctx, club, { signup: club.signupId })
-    expect(code(() => start(ctx, club, { signup: club.signupId }))).toBe('session.signupLive')
+    const second = start(ctx, club, { signup: club.signupId })
+    let detail = signupDetail(ctx, club.admin.accountId, club.signupId)
+    expect(detail.sessions.map((s) => [s.status, s.after])).toEqual([
+      ['waiting', 'Wed'],
+      ['active', null],
+    ])
+    expect(detail.signup.liveSessionId).toBe(first)
     playOneAndEnd(ctx, club.admin.accountId, first)
-    expect(signupDetail(ctx, club.admin.accountId, club.signupId).signup.liveSessionId).toBeNull()
-    start(ctx, club, { signup: club.signupId })
-    expect(signupDetail(ctx, club.admin.accountId, club.signupId).sessions.map((s) => s.status)).toEqual(['active', 'completed'])
+    detail = signupDetail(ctx, club.admin.accountId, club.signupId)
+    expect(detail.signup.liveSessionId).toBe(second)
+    expect(detail.sessions.map((s) => s.status)).toEqual(['active', 'completed'])
   })
 
-  test('Play Again on the sign-up date keeps the new session in the sign-up; on a later day it is independent', () => {
+  test('sessions up next do not count in the standings and leave nobody out', () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const first = start(ctx, club, { signup: club.signupId })
+    const five = newSessionStart(ctx, club.admin.accountId, club.clubId, undefined, club.signupId).selected.slice(0, 5)
+    confirmSession(ctx, club.admin.accountId, club.clubId, {
+      title: 'Late',
+      date: '2026-12-15',
+      playerIds: five,
+      schedule: generateSchedule(five),
+      signupId: club.signupId,
+    })
+    const matchOne = get<{ id: string }>(ctx.db, 'SELECT id FROM matches WHERE session_id = ? AND match_number = 1', first)!
+    saveResult(ctx, club.admin.accountId, { matchId: matchOne.id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    const { standings } = signupDetail(ctx, club.admin.accountId, club.signupId)
+    expect(standings).toMatchObject({ finished: 1, missed: [] })
+  })
+
+  test('a session started from one on the sign-up date keeps the sign-up; on a later day it is independent', () => {
     const ctx = testCtx()
     const club = signedUp(ctx)
     const first = start(ctx, club, { signup: club.signupId })

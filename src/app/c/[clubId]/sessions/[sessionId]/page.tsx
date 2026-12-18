@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { deleteSessionAction, endSessionAction } from '@/app/actions/sessions'
+import { deleteSessionAction, endSessionAction, regenerateWaitingSessionAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { StandingsTable } from '@/components/StandingsTable'
 import { chosenTab } from '@/components/chosenTab'
@@ -8,9 +8,10 @@ import { Tabs } from '@/components/Tabs'
 import { cx, ui } from '@/components/ui'
 import { pairLabel } from '@/lib/domain/format'
 import { orNotFound } from '@/lib/server/pages'
-import { sessionDetail, type MatchView } from '@/lib/server/sessions'
+import { completedTitle, sessionDetail, type MatchView } from '@/lib/server/sessions'
 import { getCtx, getT, requireViewer } from '@/lib/server/web'
 import { signupHeading } from '../../signups/SignupActions'
+import { CloneSession } from './CloneSession'
 import { EditSession } from './EditSession'
 import { MatchLine, ScorePanel, type ScoreTarget } from './ScoreForms'
 
@@ -21,7 +22,7 @@ export default async function SessionPage({
   searchParams,
 }: {
   params: Promise<{ clubId: string; sessionId: string }>
-  searchParams: Promise<{ tab?: string }>
+  searchParams: Promise<{ tab?: string; after?: string }>
 }) {
   const { clubId, sessionId } = await params
   const viewer = await requireViewer()
@@ -34,6 +35,10 @@ export default async function SessionPage({
   const finished = matches.filter((m) => m.status === 'finished').length
   const unplayed = matches.length - finished
   const active = session.status === 'active'
+  const waiting = session.status === 'waiting'
+  const { tab, after } = await searchParams
+  // Set when the previous session's last score or End Session started this one.
+  const previous = active ? completedTitle(ctx, viewer.accountId, clubId, after) : null
   const label = (team: string[]) => pairLabel(team, names)
   const target = (m: MatchView): ScoreTarget => ({
     id: m.id,
@@ -59,28 +64,56 @@ export default async function SessionPage({
         </p>
       )}
       {isAdmin && <EditSession sessionId={session.id} title={session.title} date={session.date} />}
-      {!active && (
-        <div className="mt-3">
-          <p className="font-semibold">
-            {t(session.endedAutomatically ? 'session.endedAutomatically' : 'session.completedNote')}
-          </p>
-          {isAdmin && (
-            <Link
-              href={`/c/${session.clubId}/sessions/new?from=${session.id}`}
-              className={cx(ui.button, ui.primary, 'mt-3 w-full')}
-            >
-              {t('session.playAgain')}
+      {previous && (
+        <p role="status" className={ui.ok}>
+          {t('session.previousCompleted', { title: previous })}
+        </p>
+      )}
+      {session.status === 'completed' && (
+        <p className="mt-3 font-semibold">
+          {t(session.endedAutomatically ? 'session.endedAutomatically' : 'session.completedNote')}
+        </p>
+      )}
+      {waiting && session.after && (
+        <p className="mt-3 font-semibold" data-testid="up-next">
+          {t('session.upNext', { title: session.after.title })}
+        </p>
+      )}
+      {isAdmin && waiting && (
+        <div className="mt-3 space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/c/${clubId}/sessions/new?replace=${session.id}`} className={cx(ui.button, ui.secondary)}>
+              {t('session.changePlayers')}
             </Link>
-          )}
+            <ActionForm action={regenerateWaitingSessionAction} className="grid">
+              <input type="hidden" name="sessionId" value={session.id} />
+              <SubmitButton kind="secondary">{t('session.regenerate')}</SubmitButton>
+            </ActionForm>
+          </div>
+          <CloneSession clubId={clubId} sessionId={session.id} primary={false} className="" />
+          <ActionForm
+            action={deleteSessionAction}
+            confirm={t('session.deleteWaitingConfirm')}
+            confirmLabel={t('session.delete')}
+            danger
+          >
+            <input type="hidden" name="sessionId" value={session.id} />
+            <SubmitButton kind="danger" className="w-full">
+              {t('session.delete')}
+            </SubmitButton>
+          </ActionForm>
         </div>
+      )}
+      {isAdmin && !waiting && (
+        <CloneSession clubId={clubId} sessionId={session.id} primary={session.status === 'completed'} />
       )}
 
       <Tabs
         label={t('session.tabs')}
         base={`/c/${clubId}/sessions/${session.id}`}
-        chosen={chosenTab((await searchParams).tab, TABS)}
-        // An active session opens on its matches; a completed one on its results.
-        fallback={active ? 'matches' : 'standings'}
+        chosen={chosenTab(tab, TABS)}
+        // A session being played or up next opens on its matches; a completed one on its results.
+        fallback={session.status === 'completed' ? 'standings' : 'matches'}
         items={[
           {
             key: 'matches',
@@ -88,7 +121,7 @@ export default async function SessionPage({
             count: `${finished}/${session.matchCount}`,
             panel: (
               <>
-                {(active || isAdmin) && (
+                {(active || (isAdmin && !waiting)) && (
                   // For administrators this stays after the session ends, so the message of a
                   // save refused because it ended stays on screen.
                   <section className={active ? cx(ui.card, 'mt-4') : undefined} data-testid="current-match">
@@ -164,7 +197,7 @@ export default async function SessionPage({
             panel: (
               <>
                 <h2 className={ui.h2}>
-                  {!active
+                  {session.status === 'completed'
                     ? t('standings.final')
                     : detail.standingsAfter
                       ? t('session.standingsAfter', { n: detail.standingsAfter, total: session.matchCount })

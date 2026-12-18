@@ -188,6 +188,20 @@ const MIGRATIONS: string[] = [
   ALTER TABLE sessions ADD COLUMN signup_id TEXT REFERENCES signups(id) ON DELETE SET NULL;
   CREATE INDEX sessions_signup ON sessions(signup_id, status);
   `,
+  // Related sessions are played one after another: the sessions of a sign-up, and a session
+  // with its clones, share a line, named after its first session. A session created while
+  // another of its line is being played waits ('waiting') and starts when that one ends, so
+  // its 12 hours count from started_at.
+  `
+  ALTER TABLE sessions ADD COLUMN line_id TEXT;
+  ALTER TABLE sessions ADD COLUMN started_at INTEGER;
+  UPDATE sessions SET started_at = created_at;
+  UPDATE sessions SET line_id = COALESCE(
+    (SELECT f.id FROM sessions f WHERE f.signup_id = sessions.signup_id ORDER BY f.created_at, f.rowid LIMIT 1),
+    id
+  );
+  CREATE INDEX sessions_line ON sessions(line_id, status, created_at);
+  `,
 ]
 
 export function openDb(path: string): Db {

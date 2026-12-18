@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SessionBadge } from '@/components/SessionBadge'
 import { cx, ui } from '@/components/ui'
 import { orNotFound } from '@/lib/server/pages'
 import { listSessions } from '@/lib/server/sessions'
@@ -40,9 +41,7 @@ export default async function SessionsPage({
               <Link href={`${base}/${s.id}`} className="block px-4 py-3" data-testid="session-item">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{s.title}</span>
-                  <span className={s.status === 'active' ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800' : ui.badge}>
-                    {t(s.status === 'active' ? 'sessions.active' : 'sessions.completed')}
-                  </span>
+                  <SessionBadge status={s.status} t={t} />
                 </div>
                 <p className="mt-1 text-sm text-slate-500">
                   {s.date} · {t('sessions.progress', { finished: s.finished, total: s.matchCount })}
