@@ -23,6 +23,7 @@ import { clubById, membership, playerById, playerNames, requireAdmin, requireMem
 import type { Ctx } from './context'
 import { all, get, newId, run, tx } from './db'
 import { AppError } from './errors'
+import { sessionAhead } from './sessions'
 
 const PAGE_SIZE = 20
 const HOME_LIMIT = 3
@@ -72,7 +73,9 @@ export interface SignupView extends SignupTimes {
 export interface SignupSession {
   id: string
   title: string
-  status: 'active' | 'completed'
+  status: 'waiting' | 'active' | 'completed'
+  /** While it is up next: the title of the session it starts after. */
+  after: string | null
   finished: number
   matchCount: number
   playerCount: number
@@ -149,9 +152,9 @@ interface SessionMatchRow {
 
 // The sessions started from a sign-up, newest first, each with its players and matches.
 function sessionsOf(ctx: Ctx, signupId: string): (SignupSession & SessionResults)[] {
-  const sessions = all<{ id: string; title: string; status: SignupSession['status'] }>(
+  const sessions = all<{ id: string; title: string; status: SignupSession['status']; line_id: string | null }>(
     ctx.db,
-    'SELECT id, title, status FROM sessions WHERE signup_id = ? ORDER BY created_at DESC, rowid DESC',
+    'SELECT id, title, status, line_id FROM sessions WHERE signup_id = ? ORDER BY created_at DESC, rowid DESC',
     signupId,
   )
   return sessions.map((session) => {
@@ -179,6 +182,7 @@ function sessionsOf(ctx: Ctx, signupId: string): (SignupSession & SessionResults
       id: session.id,
       title: session.title,
       status: session.status,
+      after: session.status === 'waiting' ? (sessionAhead(ctx, session)?.title ?? null) : null,
       finished: rows.filter((m) => m.status === 'finished').length,
       matchCount: rows.length,
       playerCount: players.length,
@@ -381,8 +385,9 @@ export function signupDetail(ctx: Ctx, accountId: string, signupId: string) {
       ).filter((p) => !on.has(p.id))
     : []
   const sessions = sessionsOf(ctx, signup.id)
+  // Sessions up next have no results yet and leave nobody out.
   const standings: SignupStandings = {
-    ...combineStandings(sessions),
+    ...combineStandings(sessions.filter((s) => s.status !== 'waiting')),
     finished: sessions.reduce((sum, s) => sum + s.finished, 0),
   }
   return {

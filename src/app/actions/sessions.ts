@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import type { ScheduledMatch } from '@/lib/domain/schedule'
 import { addPlayer } from '@/lib/server/clubs'
 import {
+  cloneSession,
   confirmSession,
   correctResult,
   deleteSession,
@@ -12,6 +13,8 @@ import {
   endSession,
   myHistory,
   postponeMatch,
+  regenerateWaitingSession,
+  replaceWaitingSession,
   saveResult,
 } from '@/lib/server/sessions'
 import { act, getCtx, getT, requireViewer, type ActionState } from '@/lib/server/web'
@@ -46,10 +49,16 @@ export async function confirmSessionAction(
   redirect(`/c/${clubId}/sessions/${sessionId}`)
 }
 
+// The administrator goes on to the session that started up next, which says this one ended.
+function toNextSession(clubId: string, endedId: string, nextId: string): never {
+  redirect(`/c/${clubId}/sessions/${nextId}?after=${endedId}`)
+}
+
 export async function saveResultAction(_: ActionState | null, form: FormData): Promise<ActionState> {
+  let saved: ReturnType<typeof saveResult> | null = null
   const state = await act(async () => {
     const viewer = await requireViewer()
-    saveResult(await getCtx(), viewer.accountId, {
+    saved = saveResult(await getCtx(), viewer.accountId, {
       matchId: field(form, 'matchId'),
       scoreA: field(form, 'scoreA'),
       scoreB: field(form, 'scoreB'),
@@ -60,6 +69,8 @@ export async function saveResultAction(_: ActionState | null, form: FormData): P
   })
   // Refresh even when the save was stale, so the latest saved result is shown.
   refresh()
+  const done = saved as ReturnType<typeof saveResult> | null
+  if (done?.nextSessionId) toNextSession(done.clubId, done.sessionId, done.nextSessionId)
   return state
 }
 
@@ -93,22 +104,74 @@ export async function correctResultAction(_: ActionState | null, form: FormData)
 }
 
 export async function endSessionAction(_: ActionState | null, form: FormData): Promise<ActionState> {
-  return act(async () => {
-    const viewer = await requireViewer()
-    endSession(await getCtx(), viewer.accountId, field(form, 'sessionId'))
-    refresh()
-  })
-}
-
-export async function deleteSessionAction(_: ActionState | null, form: FormData): Promise<ActionState> {
-  let clubId = ''
+  const sessionId = field(form, 'sessionId')
+  let ended: ReturnType<typeof endSession> | null = null
   const result = await act(async () => {
     const viewer = await requireViewer()
-    clubId = deleteSession(await getCtx(), viewer.accountId, field(form, 'sessionId'))
+    ended = endSession(await getCtx(), viewer.accountId, sessionId)
+  })
+  refresh()
+  const done = ended as ReturnType<typeof endSession> | null
+  if (done?.nextSessionId) toNextSession(done.clubId, sessionId, done.nextSessionId)
+  return result
+}
+
+// A session up next goes back to its sign-up, or to Sessions; one being played makes way for
+// the session up next behind it.
+export async function deleteSessionAction(_: ActionState | null, form: FormData): Promise<ActionState> {
+  const sessionId = field(form, 'sessionId')
+  let deleted: ReturnType<typeof deleteSession> | null = null
+  const result = await act(async () => {
+    const viewer = await requireViewer()
+    deleted = deleteSession(await getCtx(), viewer.accountId, sessionId)
   })
   if (result.error) return result
   refresh()
-  redirect(`/c/${clubId}/sessions`)
+  const { clubId, signupId, nextSessionId } = deleted as unknown as ReturnType<typeof deleteSession>
+  if (nextSessionId) redirect(`/c/${clubId}/sessions/${nextSessionId}`)
+  redirect(signupId ? `/c/${clubId}/signups/${signupId}?tab=sessions` : `/c/${clubId}/sessions`)
+}
+
+// One tap: a clone up next stays on this page with a note; one that started at once opens;
+// with fewer than 5 players left, New Session opens to choose them.
+export async function cloneSessionAction(_: ActionState | null, form: FormData): Promise<ActionState> {
+  const sessionId = field(form, 'sessionId')
+  const clubId = field(form, 'clubId')
+  let clone: ReturnType<typeof cloneSession> | null = null
+  const result = await act(async () => {
+    const viewer = await requireViewer()
+    clone = cloneSession(await getCtx(), viewer.accountId, sessionId)
+  })
+  if (result.error) return result
+  refresh()
+  const made = clone as unknown as ReturnType<typeof cloneSession>
+  if (made.kind === 'review') redirect(`/c/${clubId}/sessions/new?from=${sessionId}`)
+  if (made.status === 'active') redirect(`/c/${clubId}/sessions/${made.id}`)
+  return { data: { id: made.id, title: made.title } }
+}
+
+export async function replaceWaitingSessionAction(
+  sessionId: string,
+  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[] },
+): Promise<ActionState> {
+  let clubId = ''
+  const result = await act(async () => {
+    const viewer = await requireViewer()
+    clubId = replaceWaitingSession(await getCtx(), viewer.accountId, sessionId, input)
+  })
+  if (result.error) return result
+  refresh()
+  redirect(`/c/${clubId}/sessions/${sessionId}`)
+}
+
+export async function regenerateWaitingSessionAction(_: ActionState | null, form: FormData): Promise<ActionState> {
+  return act(async () => {
+    const viewer = await requireViewer()
+    regenerateWaitingSession(await getCtx(), viewer.accountId, field(form, 'sessionId'))
+    refresh()
+    const { t } = await getT()
+    return { ok: t('session.regenerated') }
+  })
 }
 
 export async function editSessionAction(_: ActionState | null, form: FormData): Promise<ActionState> {

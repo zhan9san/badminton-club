@@ -100,7 +100,8 @@ everything a member can, plus:
 - Give and remove administrator rights
 - Open, change and delete sign-ups, and add or remove anyone on a sign-up's
   list
-- Create sessions, generate and confirm schedules
+- Create and clone sessions, generate and confirm schedules, and change or
+  delete sessions that are up next
 - Record and correct final scores
 - End a session early or delete a session that has no finished matches
 - Rename the club, change its time zone and reset its join link
@@ -402,7 +403,8 @@ contains the two pairs of each match.
    screen discards the draft.
 9. The administrator taps `Confirm and Start`. The session and all of its
    matches are saved, the session becomes `active`, and match 1 becomes
-   `current`.
+   `current`. A session of a sign-up whose earlier session is still being
+   played waits as `Up next` instead (Section 10.13).
 10. The schedule is now fixed. Remaining matches are never regenerated.
 
 ### 10.2 Record a Final Score
@@ -472,13 +474,10 @@ may rest twice in a row.
 7. While a session is active, Session Detail shows when it will end
    automatically, in the club's time zone. The time cannot be changed;
    administrators who finish earlier use `End Session`.
-8. Clubs often play another round with the same people. On a completed
-   session, administrators see `Play Again`. It opens `New Session` with the
-   same players already selected, except any who have left the club, and the
-   date and name filled in as usual. Players can still be added or removed,
-   and the schedule is generated and reviewed as in Section 10.1. On the date
-   of the sign-up the session belongs to, the new session belongs to it too
-   (Section 10.11).
+8. Clubs often play another round with the same people. Administrators can
+   clone any session, at any time (Section 10.12).
+9. When the session ends, the first session up next behind it starts
+   (Section 10.13).
 
 ### 10.6 Edit a Session's Name and Date
 
@@ -491,7 +490,8 @@ shows the new name and date.
 1. A member opens `My Matches`.
 2. The app finds the user's player in the current club.
 3. The app lists only upcoming and current matches with that player. Finished
-   matches appear in `My History`.
+   matches appear in `My History`. Matches of a session up next (Section
+   10.13) are listed as upcoming, after those of the session being played.
 4. Each match shows date, session name, match number, teammate and opposing
    pair.
 
@@ -591,20 +591,86 @@ Rules:
    sign-up's shared link leads members to the live session and later to the
    results.
 5. While a session of the sign-up is active, `Start Session` on its Home
-   card becomes `Open Session`, which opens that session. If two
-   administrators start a session from the same sign-up at once, only the
-   first one starts; the second is told that a session is already in
-   progress.
-6. For a second session the same day, `Play Again` (Section 10.5), on the
-   completed session or on the sign-up's `Sessions` tab, starts from the
-   latest session's players, and the new session is also part of the
-   sign-up. On a later day, `Play Again` starts an independent session.
+   card becomes `Open Session`, which opens that session.
+6. For the next sessions of the evening, the administrator clones a session
+   (Section 10.12), usually the first one: the clones belong to the sign-up
+   and are played one after another. `Start Session` stays available on the
+   sign-up's `Sessions` tab on its date, for a session built from the list
+   again; while another session of the sign-up is being played, it is
+   `Up next` too.
 
-A sign-up can have several sessions; a session belongs to at most one
-sign-up. Sessions created with `New Session` stay independent and cannot be
-added to a sign-up later. The players of a session are fixed when it starts:
-the sign-up's list is not changed by who actually played, and later changes
-to the list do not change the session.
+A sign-up can have several sessions, played one at a time; a session belongs
+to at most one sign-up. Sessions created with `New Session` stay independent
+and cannot be added to a sign-up later. The players of a session are fixed
+when it starts: the sign-up's list is not changed by who actually played,
+and later changes to the list do not change the session.
+
+### 10.12 Clone a Session
+
+Clubs usually play several sessions in an evening, mostly with the same
+people. Once the first session has started, an administrator can line up the
+rest of the evening in a few taps, and change a session only when someone
+leaves or arrives.
+
+1. On every session, whether active, up next or completed, administrators see
+   `Clone Session`.
+2. One tap creates the new session, with no review screen:
+   - The same players, except any who have left the club or been
+     deactivated.
+   - The same date and sign-up. A session from an earlier day is cloned to
+     today, and the clone belongs to no sign-up.
+   - The name filled in as usual (Section 10.1), such as `2026-12-18 02`.
+   - A new schedule, generated as in Section 10.1, so the pairs differ from
+     the original's. Scores are never copied.
+3. If fewer than 5 of the players are still active, `Clone Session` opens
+   `New Session` with them selected instead.
+4. If nothing is being played ahead of it, the clone starts at once.
+   Otherwise it is `Up next` (Section 10.13).
+5. If the clone is up next, the administrator stays on the page, which says,
+   for example, `2026-12-18 02 is up next.` with a link to it; each further
+   tap lines up another session. If it started at once, the administrator
+   goes to it.
+
+`Clone Session` replaces the earlier `Play Again`.
+
+### 10.13 Sessions Up Next
+
+One court plays one match at a time, so related sessions are played one
+after another:
+
+- The sessions of one sign-up are played one at a time, in the order they
+  were created. So are a session that belongs to no sign-up and the sessions
+  cloned from it.
+- A session created while an earlier one in the same order is active or up
+  next waits as `Up next`, whether it was cloned or started from the
+  sign-up's list. `New Session` from `Sessions` always starts a new, separate
+  order, so it starts at once.
+
+While a session is up next:
+
+1. Everyone can see its players and whole schedule. No match is current, and
+   nothing can be scored.
+2. Administrators can change its players (5 to 8), which generates a new
+   schedule; generate its schedule again; change its name and date; or delete
+   it after confirmation. Its schedule is fixed only once it starts.
+3. It does not count anywhere yet: not in standings, history or a sign-up's
+   standings.
+
+Starting:
+
+1. When the session being played ends, the first session up next behind it
+   starts at once: it becomes `active` and its match 1 becomes `current`. A
+   session ends with its last score, `End Session`, or by being deleted with
+   no finished matches.
+2. The administrator who saved the last score or ended the session goes
+   straight to the new session's `Matches`, ready to score its first match,
+   with the note `2026-12-18 01 is completed.` Other open pages show the
+   change when they are refreshed.
+3. Its 12-hour automatic end (Section 10.5) counts from when it starts.
+4. A session that ends automatically after 12 hours ends the evening: the
+   sessions up next behind it are deleted, since nobody is left to play
+   them. A session up next is also deleted if it has not started 12 hours
+   after it was created.
 
 ## 11. Screens
 
@@ -694,6 +760,8 @@ While a session is active, Home also shows a card at the top:
   `You're up next · Match 5/9` or `You play in 2 matches`.
 - Other members: `Now playing: Wednesday Badminton · Match 4/9`, which opens
   the session read-only.
+- Players in the session up next with no match left in the one being
+  played: `You're in the next session · Match 2/9`, their first match in it.
 
 Administrators also see `2 join requests` when requests are pending.
 
@@ -730,7 +798,8 @@ Result: Win
 
 ### 11.7 Sessions
 
-- Active and completed sessions of the club, newest first, 20 per page
+- Active, up next and completed sessions of the club, newest first, 20 per
+  page
 - Open a session
 - Administrators only: `New Session`, end an active session early (see
   Section 10.5), and delete an active session with no finished matches after
@@ -768,6 +837,7 @@ Wednesday Badminton
 Ends automatically at 2026-12-24 07:15.
 From sign-up: Wed 2026-12-23 · 19:00–21:00 · City Sports Hall
 Edit name and date
+[ Clone Session ]
 
   Matches 3/9  |  Standings
 ```
@@ -820,10 +890,34 @@ Standings after Match 3/9
 - Administrators see `Edit` on each finished match, which opens the wheels
   under it (Section 10.4).
 - Once the session is completed, the header says
-  `This session is completed.` (or that it ended automatically), and
-  administrators see `Play Again` there. `Standings` is then titled
-  `Final standings`.
+  `This session is completed.` (or that it ended automatically).
+  `Standings` is then titled `Final standings`.
+- Administrators see `Clone Session` above the tabs on every session
+  (Section 10.12).
 - The viewer's own row in the standings is highlighted and marked `(you)`.
+
+A session up next (Section 10.13) opens on `Matches`, which shows its
+schedule with no current match:
+
+```text
+2026-12-23 02
+2026-12-23 · 6 players · 1 court · doubles · 9 matches
+From sign-up: Wed 2026-12-23 · 19:00–21:00 · City Sports Hall
+Up next: starts when 2026-12-23 01 ends.
+[ Change Players ]  [ Generate Again ]
+[ Clone Session ]
+[ Delete Session ]
+
+  Matches 0/9  |  Standings
+
+All matches
+1  Jack + Amy      vs   Kevin + Tony
+2  Wang + Kevin    vs   Jack + Tony
+...
+```
+
+`Change Players`, `Generate Again` and `Delete Session` are for
+administrators, and only until the session starts.
 
 Administrators also see `Edit name and date` (see Section 10.6). Members see
 the same screen read-only, without score entry, `Edit name and date`,
@@ -937,6 +1031,9 @@ You're signed up
 `Sessions`, newest first; tapping one opens its page (Section 11.10):
 
 ```text
+2026-12-23 03                         Up next
+Starts after 2026-12-23 02 · 8 players
+
 2026-12-23 02                          Active
 3/8 matches played · 8 players
 Current: Match 4/8 · Jack + Ben vs Zhe + Li
@@ -971,15 +1068,17 @@ By session
 - `Standings` is shown even with one session, where it matches that
   session's standings.
 - A session that is being played shows its current match; a completed one
-  shows its top three. In `By session`, each session opens on its own
-  standings.
+  shows its top three; one up next shows the session it starts after. In
+  `By session`, each session opens on its own standings; sessions up next
+  are not listed there.
 
 Administrators also see `Add a player`, `Remove` next to each name, `Edit`,
 `Copy to Next Week` and `Delete Sign-up`, which are on `List` once the page
-has tabs. On the sign-up's date they see `Start Session` until its first
-session starts; after that, `Sessions` offers `Play Again` whenever none of
-its sessions is active (Section 10.5). The link is a short one, such as
-`https://bm.xiti.fyi/s/…`, which opens the sign-up after logging in.
+has tabs. On the sign-up's date they see `Start Session`: under the header
+until its first session starts, then on `Sessions` (Section 10.11). Each
+session's page offers `Clone Session` (Section 10.12). The link is a short
+one, such as `https://bm.xiti.fyi/s/…`, which opens the sign-up after logging
+in.
 
 `Copy for WeChat` text:
 
@@ -1082,12 +1181,13 @@ A sign-up with sessions also ranks everyone who played in them, on its
 `Standings` tab (Section 11.16).
 
 - Every finished match of every session started from the sign-up counts,
-  including the session being played. Sessions created with `New Session`
-  never count.
+  including the session being played. Sessions up next do not count until
+  they start, and sessions created with `New Session` never count.
 - The ranking rules are those of Section 13.1: most wins, then higher point
   difference, and equal players share a rank. A player who played fewer
   matches is not adjusted for it; the table shows each player's matches
-  played, and marks with `*` those who were not in every session.
+  played, and marks with `*` those who were not in every session that has
+  started.
 - `By session` names each completed session's winner, the player ranked
   first in that session, with their wins and losses; players sharing first
   place are all named.
@@ -1129,9 +1229,11 @@ These are logical records; exact names may differ in implementation.
 - **Join request**: club, account, requested name, status (`pending`,
   `approved`, `declined` or `cancelled`), the administrator who decided, and
   when.
-- **Session**: club, title, date, player list, format, status (`active` or
-  `completed`), current match number, the sign-up it belongs to (optional),
-  the account that created it, created and updated times.
+- **Session**: club, title, date, player list, format, status (`waiting` for
+  up next, `active` or `completed`), current match number, the sign-up it
+  belongs to (optional), the line of sessions it is played in one after
+  another (Section 10.13), the account that created it, created, started and
+  updated times.
 - **Match**: club, session, session title and date (copied to make history
   lists cheaper), match number, the two pairs, all four players, both scores,
   winner, status (`pending`, `current` or `finished`), version, the account
@@ -1145,8 +1247,8 @@ These are logical records; exact names may differ in implementation.
   only in a one-way form), expiry time and wrong-entry count.
 - **Login**: account, browser description, last used time and expiry time.
 
-Sessions are saved only when the schedule is confirmed; drafts exist only on
-the administrator's screen.
+Sessions are saved only when the schedule is confirmed or a session is
+cloned; drafts in `New Session` exist only on the administrator's screen.
 
 ## 17. Concurrency and Data Integrity
 
@@ -1185,8 +1287,13 @@ currently saved score before it is replaced.
   and the other joins the waiting list, and each screen says which.
 - A player can be on a sign-up's list or waiting list only once, even if they
   tap `Sign Up` twice.
-- A sign-up has at most one active session: when two administrators start one
-  from the same sign-up at once, the second is refused.
+- Sessions played one after another (Section 10.13) have at most one active
+  session at a time. When two administrators start or clone at the same
+  moment, one session starts and the other is up next behind it.
+- When a session ends, exactly one session up next starts, even if two
+  administrators save its last score or end it at the same moment.
+- Changing or deleting a session up next is refused once it has started; the
+  administrator is told it has started.
 
 ### 17.4 Lost Connection and Updates
 
@@ -1427,8 +1534,17 @@ catches pull requests that pass alone but break together.
 - [ ] `New Session` fills in the name as the date and that day's session
   number, such as `2026-12-16 02` for the second session; the administrator
   can change it.
-- [ ] `Play Again` on a completed session opens `New Session` with the same
-  players selected.
+- [ ] `Clone Session` on any session creates a session with the same players,
+  the next name and a new schedule, in one tap.
+- [ ] A session created while an earlier one of the same sign-up, or of the
+  same cloned sessions, is being played waits as `Up next`, and starts by
+  itself when that one ends; the administrator goes straight to its first
+  match.
+- [ ] Until it starts, a session up next can have its players changed, its
+  schedule generated again, or be deleted; it does not count in any
+  standings or history.
+- [ ] Sessions up next behind a session that ends automatically are deleted,
+  and so is one that has not started 12 hours after it was created.
 - [ ] If `Confirm and Start` cannot reach the server, the draft stays on
   screen and tapping again starts the session.
 - [ ] The app shows the current match and match number.
@@ -1478,17 +1594,19 @@ catches pull requests that pass alone but break together.
 - [ ] A session started from a sign-up is listed on the sign-up's page with
   its state, and its page links back to the sign-up.
 - [ ] While that session is active, `Start Session` on Home becomes
-  `Open Session`, and a second active session cannot be started from the
-  sign-up.
+  `Open Session`; a further session of the sign-up waits as `Up next`
+  instead of being played at the same time.
 - [ ] Once a session has started from a sign-up, its page has the tabs
   `List`, `Sessions` and `Standings`; before that, it has no tabs.
 - [ ] The sign-up opens on `Sessions` while one of its sessions is active,
   and on `Standings` otherwise; a session opens on `Matches` while it is
   active, and on `Standings` once it is completed.
 - [ ] `Sessions` lists the sign-up's sessions newest first, with the current
-  match of the one being played and the top three of completed ones.
-- [ ] `Play Again` on the sign-up's date adds the new session to the same
-  sign-up; on a later day it starts an independent session.
+  match of the one being played, the top three of completed ones, and the
+  session each one up next starts after.
+- [ ] `Clone Session` on the sign-up's date adds the clone to the same
+  sign-up; a session from an earlier day is cloned to today as an
+  independent session.
 - [ ] Sessions started with `New Session` are independent.
 - [ ] Deleting a sign-up keeps its sessions and their scores.
 
@@ -1539,7 +1657,9 @@ catches pull requests that pass alone but break together.
 
 - Nine or more players
 - Repeating sign-ups every week automatically
-- Multiple courts
+- Multiple courts, with sessions played at the same time
+- Avoiding teammate pairs that already played together in an earlier session
+  of the same evening
 - Dynamic rotation after late arrivals, early departures or injuries
 - Player skill levels and balanced teams
 - Live scoring

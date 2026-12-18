@@ -2,7 +2,7 @@
 
 import { unstable_rethrow } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { confirmSessionAction, quickAddPlayerAction } from '@/app/actions/sessions'
+import { confirmSessionAction, quickAddPlayerAction, replaceWaitingSessionAction } from '@/app/actions/sessions'
 import { useT } from '@/components/I18nProvider'
 import { cx, ui } from '@/components/ui'
 import { suggestTitle } from '@/lib/domain/names'
@@ -13,7 +13,8 @@ interface Player {
   name: string
 }
 
-// The draft lives only on this screen until "Confirm and Start".
+// The draft lives only on this screen until "Confirm and Start". With `replace`, it gives a
+// session that is up next other players and a new schedule, saved with "Save Changes".
 export function NewSession({
   clubId,
   players: initial,
@@ -21,6 +22,7 @@ export function NewSession({
   titlesByDate,
   selected: preselected,
   signupId,
+  replace,
 }: {
   clubId: string
   players: Player[]
@@ -29,13 +31,15 @@ export function NewSession({
   selected: string[]
   /** The sign-up the session will belong to. */
   signupId?: string
+  /** The session up next whose players change. */
+  replace?: { sessionId: string; title: string }
 }) {
   const { t } = useT()
   const [players, setPlayers] = useState(initial)
   const suggest = (day: string) => suggestTitle(day, titlesByDate[day] ?? [])
-  const [title, setTitle] = useState(() => suggest(today))
+  const [title, setTitle] = useState(() => replace?.title ?? suggest(today))
   // The suggested title follows the date until the admin types their own.
-  const [ownTitle, setOwnTitle] = useState(false)
+  const [ownTitle, setOwnTitle] = useState(!!replace)
   const [date, setDate] = useState(today)
   const [selected, setSelected] = useState<string[]>(preselected)
   const [newName, setNewName] = useState('')
@@ -87,7 +91,10 @@ export function NewSession({
     if (!schedule) return
     setError(null)
     startTransition(async () => {
-      const result = await reach(() => confirmSessionAction(clubId, { title, date, playerIds: selected, schedule, signupId }))
+      const input = { title, date, playerIds: selected, schedule }
+      const result = await reach(() =>
+        replace ? replaceWaitingSessionAction(replace.sessionId, input) : confirmSessionAction(clubId, { ...input, signupId }),
+      )
       if (result?.error) setError(result.error)
     })
   }
@@ -123,7 +130,7 @@ export function NewSession({
             {t('common.back')}
           </button>
           <button type="button" disabled={pending} className={cx(ui.button, ui.primary)} onClick={confirm}>
-            {t('review.confirm')}
+            {t(replace ? 'review.save' : 'review.confirm')}
           </button>
         </div>
       </div>
@@ -132,7 +139,7 @@ export function NewSession({
 
   return (
     <div className="space-y-4">
-      <h1 className={ui.h1}>{t('newSession.title')}</h1>
+      <h1 className={ui.h1}>{t(replace ? 'session.changePlayers' : 'newSession.title')}</h1>
       <div>
         <label htmlFor="title" className={ui.label}>
           {t('newSession.name')}

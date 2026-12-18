@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { addToSignupAction, copyToNextWeekAction, deleteSignupAction, removeFromSignupAction } from '@/app/actions/signups'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { CopyButton } from '@/components/CopyButton'
+import { SessionBadge } from '@/components/SessionBadge'
 import { StandingsTable } from '@/components/StandingsTable'
 import { chosenTab } from '@/components/chosenTab'
 import { Tabs } from '@/components/Tabs'
@@ -164,15 +165,13 @@ export default async function SignupPage({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">{s.title}</span>
-                    <span
-                      className={s.status === 'active' ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800' : ui.badge}
-                    >
-                      {t(s.status === 'active' ? 'sessions.active' : 'sessions.completed')}
-                    </span>
+                    <SessionBadge status={s.status} t={t} />
                   </div>
                   <p className="mt-1 text-sm text-slate-500">
-                    {t('sessions.progress', { finished: s.finished, total: s.matchCount })} ·{' '}
-                    {t('signup.sessionPlayers', { count: s.playerCount })}
+                    {s.status === 'waiting' && s.after
+                      ? t('signup.startsAfter', { title: s.after })
+                      : t('sessions.progress', { finished: s.finished, total: s.matchCount })}{' '}
+                    · {t('signup.sessionPlayers', { count: s.playerCount })}
                   </p>
                   {s.current ? (
                     <p className="mt-1 text-sm">{sessionLine(s)}</p>
@@ -188,9 +187,9 @@ export default async function SignupPage({
           )
         })}
       </ul>
-      {me.isAdmin && signup.isToday && !signup.liveSessionId && sessions.length > 0 && (
-        <Link href={`/c/${clubId}/sessions/new?from=${sessions[0].id}`} className={cx(ui.button, ui.primary, 'mt-3 w-full')}>
-          {t('session.playAgain')}
+      {me.isAdmin && signup.isToday && (
+        <Link href={`/c/${clubId}/sessions/new?signup=${signup.id}`} className={cx(ui.button, ui.secondary, 'mt-3 w-full')}>
+          {t('signup.startSession')}
         </Link>
       )}
     </>
@@ -222,7 +221,8 @@ export default async function SignupPage({
 
       <h2 className={ui.h2}>{t('signup.bySession')}</h2>
       <ul className={ui.list} data-testid="signup-by-session">
-        {sessions.map((s) => {
+        {/* Sessions up next have no results yet. */}
+        {sessions.filter((s) => s.status !== 'waiting').map((s) => {
           const first = leaders(s.standings)
           const line =
             sessionLine(s) ??

@@ -68,7 +68,7 @@ Given('a session {string} was started from sign-up {string}', async ({ world }, 
   world.sessions.set(title, { id, clubId: signup.clubId })
 })
 
-// As Play Again does on the sign-up's date, with other players.
+// A further session of the sign-up on its date, with other players.
 Given(
   'a session {string} was started from sign-up {string} with players {string}',
   async ({ world }, title: string, name: string, list: string) => {

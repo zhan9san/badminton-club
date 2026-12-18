@@ -32,22 +32,53 @@ Feature: Session flow
     And I fill "Date" with "2026-12-02"
     Then the session name is "Friday fun"
 
-  Scenario: Play Again starts a new session with the same players and the day's next name
+  Scenario: Clone Session lines up the next session, which starts when the last match is saved
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And the first 8 matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I click "Clone Session"
+    Then I see "is up next."
+    And club "Wed" has 2 sessions
+    When I click "Open"
+    Then I see "Up next: starts when Week 1 ends."
+    And the session shows 9 matches
+    And I do not see "End Session"
+    When I open the session "Week 1"
+    And I save the score 21 to 15 for the current match
+    Then I see "Week 1 is completed."
+    And I see "Current: Match 1/9"
+
+  Scenario: Cloning a session when nothing is being played starts the copy at once
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
     And all matches of session "Week 1" are scored
     When I open the session "Week 1"
-    And I click "Play Again"
-    Then only the players "Jack, Amy, Kevin, Tony, Wang, Zhe" are ticked
-    And the session name is today's date and "02"
-    When I click "Generate Full Schedule"
-    And I click "Confirm and Start"
+    And I click "Clone Session"
     Then I see "Current: Match 1/9"
     And club "Wed" has 2 sessions
 
-  Scenario: Play Again is offered only once a session is over
+  Scenario: A session up next can change players, get a new schedule or be deleted until it starts
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
     When I open the session "Week 1"
-    Then I do not see "Play Again"
+    And I click "Clone Session"
+    And I click "Open"
+    And I click "Generate Again"
+    Then I see "A new schedule is ready."
+    When I click "Change Players"
+    Then only the players "Jack, Amy, Kevin, Tony, Wang, Zhe" are ticked
+    When I untick the player "Zhe"
+    And I click "Generate Full Schedule"
+    And I click "Save Changes"
+    Then I see "Up next: starts when Week 1 ends."
+    And the session shows 5 matches
+    When I click "Delete Session"
+    And I confirm
+    Then club "Wed" has 1 session
+
+  Scenario: Members do not see the clone and change buttons
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And I am logged in as "Amy"
+    When I open the session "Week 1"
+    Then I do not see "Clone Session"
 
   Scenario: Confirming without a connection keeps the draft for another try
     When I start a new session "Week 1" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"

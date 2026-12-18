@@ -6,6 +6,8 @@ import { all, get, run } from '@/lib/server/db'
 import { AppError } from '@/lib/server/errors'
 import {
   AUTO_END_AFTER,
+  clubHome,
+  cloneSession,
   confirmSession,
   correctResult,
   deleteSession,
@@ -14,6 +16,8 @@ import {
   myHistory,
   newSessionStart,
   postponeMatch,
+  regenerateWaitingSession,
+  replaceWaitingSession,
   saveResult,
   sessionDetail,
 } from '@/lib/server/sessions'
@@ -338,7 +342,7 @@ describe('automatic end', () => {
 })
 
 describe('new session start', () => {
-  test("lists each date's titles, and Play Again ticks the earlier session's players still in the club", () => {
+  test("lists each date's titles, and starting from a session ticks its players still in the club", () => {
     const ctx = testCtx()
     const club = setup(ctx)
     const start = newSessionStart(ctx, club.admin.accountId, club.clubId, club.sessionId)
@@ -360,5 +364,192 @@ describe('new session start', () => {
     const lily = makeMember(ctx, club, 'Lily')
     expect(code(() => newSessionStart(ctx, lily.viewer.accountId, club.clubId))).toBe('auth.adminOnly')
     expect(newSessionStart(ctx, club.admin.accountId, club.clubId, other.sessionId).selected).toEqual([])
+  })
+})
+
+describe('clone and up next', () => {
+  const after = (ctx: Ctx, ms: number): Ctx => ({ ...ctx, now: ctx.now + ms })
+  const HOUR = AUTO_END_AFTER / 12
+
+  function clone(ctx: Ctx, accountId: string, sessionId: string) {
+    const result = cloneSession(ctx, accountId, sessionId)
+    if (result.kind !== 'created') throw new Error('not created')
+    return result
+  }
+
+  function statusOf(ctx: Ctx, sessionId: string) {
+    return get<{ status: string }>(ctx.db, 'SELECT status FROM sessions WHERE id = ?', sessionId)?.status ?? 'deleted'
+  }
+
+  // Scores every match of the session in turn; the last score completes it.
+  function playAll(ctx: Ctx, accountId: string, sessionId: string) {
+    let result: ReturnType<typeof saveResult> | null = null
+    for (;;) {
+      const current = get<{ id: string; version: number }>(
+        ctx.db,
+        `SELECT id, version FROM matches WHERE session_id = ? AND status = 'current'`,
+        sessionId,
+      )
+      if (!current) return result!
+      result = saveResult(ctx, accountId, { matchId: current.id, scoreA: 21, scoreB: 15, expectedVersion: current.version })
+    }
+  }
+
+  test('a clone of a session being played waits up next, with the same players, a new schedule and the next name', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const made = clone(ctx, club.admin.accountId, club.sessionId)
+    expect(made).toMatchObject({ status: 'waiting', title: '2026-12-16 02' })
+    const detail = sessionDetail(ctx, club.admin.accountId, made.id)
+    expect(detail.session).toMatchObject({
+      status: 'waiting',
+      date: '2026-12-16',
+      currentMatchNumber: null,
+      endsAt: null,
+      after: { id: club.sessionId, title: 'Week 1' },
+    })
+    expect([...detail.players].sort()).toEqual([...club.playerIds].sort())
+    expect(detail.matches.map((m) => m.status)).toEqual(Array(9).fill('pending'))
+    expect(sessionDetail(ctx, club.admin.accountId, club.sessionId).session.status).toBe('active')
+  })
+
+  test('the last score starts the session up next; further clones wait their turn in order', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const second = clone(ctx, club.admin.accountId, club.sessionId)
+    const third = clone(ctx, club.admin.accountId, club.sessionId)
+    expect(third.title).toBe('2026-12-16 03')
+    expect(sessionDetail(ctx, club.admin.accountId, third.id).session.after).toEqual({ id: second.id, title: second.title })
+
+    const later = after(ctx, HOUR)
+    expect(playAll(later, club.admin.accountId, club.sessionId)).toMatchObject({ completed: true, nextSessionId: second.id })
+    const started = sessionDetail(later, club.admin.accountId, second.id)
+    expect(started.session).toMatchObject({ status: 'active', currentMatchNumber: 1, endsAt: '2026-12-16 09:00' })
+    expect(started.matches[0].status).toBe('current')
+    expect(statusOf(ctx, third.id)).toBe('waiting')
+    expect(sessionDetail(ctx, club.admin.accountId, third.id).session.after?.id).toBe(second.id)
+
+    saveResult(later, club.admin.accountId, { matchId: match(ctx, second.id, 1).id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    expect(endSession(later, club.admin.accountId, second.id).nextSessionId).toBe(third.id)
+  })
+
+  test('End Session and deleting the session being played start the one up next', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const second = clone(ctx, club.admin.accountId, club.sessionId)
+    const third = clone(ctx, club.admin.accountId, club.sessionId)
+    saveResult(ctx, club.admin.accountId, { matchId: match(ctx, club.sessionId, 1).id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    expect(endSession(ctx, club.admin.accountId, club.sessionId)).toEqual({ clubId: club.clubId, nextSessionId: second.id })
+    expect(deleteSession(ctx, club.admin.accountId, second.id)).toEqual({
+      clubId: club.clubId,
+      signupId: null,
+      nextSessionId: third.id,
+    })
+    expect(statusOf(ctx, third.id)).toBe('active')
+  })
+
+  test('a clone with nothing being played starts at once', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    playAll(ctx, club.admin.accountId, club.sessionId)
+    const made = clone(ctx, club.admin.accountId, club.sessionId)
+    expect(made.status).toBe('active')
+    expect(sessionDetail(ctx, club.admin.accountId, made.id).session.currentMatchNumber).toBe(1)
+  })
+
+  test("a session of an earlier day is cloned to today, on its own", () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    run(ctx.db, `UPDATE sessions SET date = '2026-12-01' WHERE id = ?`, club.sessionId)
+    const made = clone(ctx, club.admin.accountId, club.sessionId)
+    expect(made).toMatchObject({ status: 'active', title: '2026-12-15 01' })
+    expect(sessionDetail(ctx, club.admin.accountId, made.id).session.date).toBe('2026-12-15')
+  })
+
+  test('with fewer than 5 active players left, the clone goes to New Session; only admins clone', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const member = makeMember(ctx, club, 'Ben')
+    expect(code(() => cloneSession(ctx, member.viewer.accountId, club.sessionId))).toBe('auth.adminOnly')
+    run(ctx.db, 'UPDATE players SET active = 0 WHERE id IN (?, ?)', club.ids.Amy, club.ids.Kevin)
+    expect(cloneSession(ctx, club.admin.accountId, club.sessionId)).toEqual({ kind: 'review' })
+  })
+
+  test('a session up next can change players or get a new schedule until it starts', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const made = clone(ctx, club.admin.accountId, club.sessionId)
+    const five = club.playerIds.slice(0, 5)
+    const input = { title: 'Late game', date: '2026-12-16', playerIds: five, schedule: generateSchedule(five) }
+    expect(replaceWaitingSession(ctx, club.admin.accountId, made.id, input)).toBe(club.clubId)
+    let detail = sessionDetail(ctx, club.admin.accountId, made.id)
+    expect(detail.session).toMatchObject({ title: 'Late game', status: 'waiting' })
+    expect(detail.players).toHaveLength(5)
+    expect(detail.matches.map((m) => m.status)).toEqual(Array(5).fill('pending'))
+
+    regenerateWaitingSession(ctx, club.admin.accountId, made.id)
+    detail = sessionDetail(ctx, club.admin.accountId, made.id)
+    expect(detail.matches).toHaveLength(5)
+    expect(detail.matches.every((m) => m.status === 'pending')).toBe(true)
+
+    playAll(ctx, club.admin.accountId, club.sessionId)
+    expect(code(() => regenerateWaitingSession(ctx, club.admin.accountId, made.id))).toBe('session.alreadyStarted')
+    expect(code(() => replaceWaitingSession(ctx, club.admin.accountId, made.id, input))).toBe('session.alreadyStarted')
+  })
+
+  test('players with no match left in the session being played see their first match up next on Home', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const ben = makeMember(ctx, club, 'Ben')
+    const five = club.playerIds.slice(0, 4).concat(ben.playerId)
+    const made = cloneSession(ctx, club.admin.accountId, club.sessionId)
+    if (made.kind !== 'created') throw new Error('not created')
+    replaceWaitingSession(ctx, club.admin.accountId, made.id, {
+      title: made.title,
+      date: '2026-12-16',
+      playerIds: five,
+      schedule: generateSchedule(five),
+    })
+    const home = clubHome(ctx, ben.viewer.accountId, club.clubId)
+    expect(home.next).toHaveLength(1)
+    expect(home.next[0]).toMatchObject({ sessionId: made.id, title: made.title, matchCount: 5 })
+    // Jack still has matches to play in the session being played.
+    expect(clubHome(ctx, club.admin.accountId, club.clubId).next).toEqual([])
+  })
+
+  test('12 hours count from when a session started, not from when it was cloned', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const second = clone(ctx, club.admin.accountId, club.sessionId)
+    const late = after(ctx, 11 * HOUR)
+    playAll(late, club.admin.accountId, club.sessionId)
+    // Created 12 hours ago, but started an hour ago.
+    expect(endExpiredSessions(after(ctx, AUTO_END_AFTER), club.admin.accountId)).toBe(0)
+    expect(statusOf(ctx, second.id)).toBe('active')
+    expect(sessionDetail(late, club.admin.accountId, second.id).session.endsAt).toBe('2026-12-16 19:00')
+
+    saveResult(late, club.admin.accountId, { matchId: match(ctx, second.id, 1).id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    expect(endExpiredSessions(after(late, AUTO_END_AFTER), club.admin.accountId)).toBe(1)
+    expect(statusOf(ctx, second.id)).toBe('completed')
+  })
+
+  test('ending automatically ends the evening: the sessions up next are removed, not started', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const second = clone(ctx, club.admin.accountId, club.sessionId)
+    saveResult(ctx, club.admin.accountId, { matchId: match(ctx, club.sessionId, 1).id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    expect(endExpiredSessions(after(ctx, AUTO_END_AFTER), club.admin.accountId)).toBe(1)
+    expect(statusOf(ctx, club.sessionId)).toBe('completed')
+    expect(statusOf(ctx, second.id)).toBe('deleted')
+  })
+
+  test('a session that waited 12 hours without starting is removed', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const made = clone(ctx, club.admin.accountId, club.sessionId)
+    run(ctx.db, `UPDATE sessions SET created_at = ? WHERE id = ?`, ctx.now - AUTO_END_AFTER, made.id)
+    expect(endExpiredSessions(ctx, club.admin.accountId)).toBe(1)
+    expect(statusOf(ctx, made.id)).toBe('deleted')
+    expect(statusOf(ctx, club.sessionId)).toBe('active')
   })
 })
