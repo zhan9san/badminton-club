@@ -135,14 +135,13 @@ Then('I see the date in {int} days', async ({ world }, days: number) => {
   await expect(world.page.getByText(dateIn(world, days)).first()).toBeVisible()
 })
 
+// The names, in order; each row's place is shown in its own column.
 Then('the sign-up list is {string}', async ({ world }, list: string) => {
-  const expected = names(list).map((name, i) => `${i + 1}. ${name}`)
-  await expect(world.page.getByTestId('signup-list').getByTestId('signup-name')).toHaveText(expected)
+  await expect(world.page.getByTestId('signup-list').getByTestId('signup-name')).toHaveText(names(list))
 })
 
 Then('the waiting list is {string}', async ({ world }, list: string) => {
-  const expected = names(list).map((name, i) => `${i + 1}. ${name}`)
-  await expect(world.page.getByTestId('signup-waiting').getByTestId('signup-name')).toHaveText(expected)
+  await expect(world.page.getByTestId('signup-waiting').getByTestId('signup-name')).toHaveText(names(list))
 })
 
 Then('there is no waiting list', async ({ world }) => {
