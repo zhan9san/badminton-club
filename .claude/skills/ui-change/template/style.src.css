@@ -1,0 +1,18 @@
+/* Mockup styles: the app's Tailwind, plus a phone frame and labels for comparing designs.
+   Build with: node .claude/skills/ui-change/shots.mjs css <this folder> */
+@import 'tailwindcss' source(none);
+@source "./*.html";
+
+@layer components {
+  /* A phone 390 pixels wide, the size the screenshots are taken at. */
+  .phone { @apply w-[390px] overflow-hidden rounded-[28px] border-[6px] border-slate-800 bg-slate-50 shadow-xl; }
+  .phone img { display: block; width: 100%; }
+  /* "Now" and "Proposal" labels above each phone. */
+  .tag { @apply mb-2 inline-block rounded-full bg-slate-700 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white; }
+  .tag-new { @apply bg-emerald-600; }
+  .note { @apply mt-2 max-w-[390px] text-sm text-slate-600; }
+  /* The app's own button looks, for drawing screens. */
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-base font-medium; }
+  .btn-primary { @apply bg-emerald-600 text-white; }
+  .btn-secondary { @apply border border-slate-300 bg-white text-slate-800; }
+}

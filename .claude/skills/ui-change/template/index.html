@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>UI change</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <!-- One <section data-shot="name"> per picture: "shots.mjs page" saves each as name.png.
+       Put the app's current screen (from "shots.mjs app", e.g. now/member-home.png) next to the
+       proposal, drawn with the app's Tailwind classes and icons from "shots.mjs icon". -->
+  <body class="bg-white p-8 font-sans text-slate-900">
+    <section data-shot="1-home" class="flex w-max gap-10 p-4">
+      <div>
+        <span class="tag">Now</span>
+        <div class="phone"><img src="now/member-home.png" alt="" /></div>
+      </div>
+      <div>
+        <span class="tag tag-new">Proposal</span>
+        <div class="phone">
+          <div class="flex h-14 items-center gap-2 border-b border-slate-200 bg-white px-4 font-semibold">Club</div>
+          <main class="min-h-[780px] p-4">
+            <h1 class="text-2xl font-bold">Draw the proposed screen here</h1>
+          </main>
+        </div>
+        <p class="note">One line on what changed and why.</p>
+      </div>
+    </section>
+  </body>
+</html>

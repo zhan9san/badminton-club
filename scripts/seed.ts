@@ -1,4 +1,4 @@
-// Fills the local development database with demo clubs, players and sessions.
+// Fills the local development database with demo clubs, players, sessions and a sign-up.
 // Usage: npm run seed            (only into an empty database)
 //        npm run seed -- --reset  (deletes all data first; a running "npm run dev" picks up the new data)
 import { generateSchedule } from '../src/lib/domain/schedule'
@@ -9,6 +9,7 @@ import { loadConfig } from '../src/lib/server/config'
 import type { Ctx } from '../src/lib/server/context'
 import { all, get, newId, openDb, run, tx } from '../src/lib/server/db'
 import { confirmSession, saveResult } from '../src/lib/server/sessions'
+import { addToSignup, createSignup } from '../src/lib/server/signups'
 
 const PASSWORD = 'password123'
 const config = loadConfig({ ...process.env, NODE_ENV: 'development' })
@@ -104,6 +105,18 @@ playSession(wed, jack.accountId, '周三晚场', daysAgo(14), five, 5, 1)
 playSession(wed, jack.accountId, '周三晚场', daysAgo(7), six, 9, 2)
 playSession(wed, jack.accountId, '周三晚场', today, six, 3, 3)
 setPlayerActive(ctx, jack.accountId, ids.Li, false)
+
+// A sign-up three days ahead with five of its eight spots taken.
+const signupDate = todayIn('Asia/Shanghai', ctx.now + 3 * DAY)
+const signupId = createSignup(ctx, jack.accountId, wed, {
+  date: signupDate,
+  start: '19:00',
+  end: '21:00',
+  venue: '市体育馆',
+  spots: 8,
+  deadline: `${signupDate} 17:00`,
+})
+for (const name of ['Jack', 'Kevin', 'Tony', 'Wang', 'Zhe']) addToSignup(ctx, jack.accountId, signupId, ids[name])
 
 // Kevin (an account) asks to join; the club already has a player called Kevin without an account.
 requestToJoin(ctx, kevin.accountId, join, 'Kevin')
