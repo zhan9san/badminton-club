@@ -50,12 +50,18 @@ export default async function SignupPage({
   const record = (rows: StandingRow[]) =>
     rows.map((row) => `${names[row.playerId] ?? '?'} ${row.wins}–${row.losses}`).join(' · ')
 
+  // A list can pass 20 players, so each row stands apart: the place has its own column, so
+  // names line up past 9, and every other row is shaded.
   const entries = (list: { playerId: string; name: string }[], testId: string) => (
-    <ol className={ui.list} data-testid={testId}>
+    <ol
+      className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white"
+      data-testid={testId}
+    >
       {list.map((entry, index) => (
-        <li key={entry.playerId} className={cx(ui.row, 'py-2')}>
-          <span data-testid="signup-name">
-            {index + 1}. {entry.name}
+        <li key={entry.playerId} className="flex items-center gap-3 px-4 py-2 even:bg-slate-100">
+          <span className="w-6 shrink-0 text-right text-slate-500 tabular-nums">{index + 1}</span>
+          <span className="min-w-0 flex-1" data-testid="signup-name">
+            {entry.name}
           </span>
           {me.isAdmin && (
             <ActionForm action={removeFromSignupAction} showOk={false}>
