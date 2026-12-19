@@ -6,7 +6,7 @@ export const ui = {
   h1: 'mb-4 text-xl font-semibold',
   h2: 'mb-2 mt-6 text-base font-semibold text-slate-700',
   card: 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm',
-  list: 'divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white',
+  list: 'divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white',
   row: 'flex items-center justify-between gap-3 px-4 py-3',
   label: 'mb-1 block text-sm font-medium text-slate-700',
   input: `${field} w-full`,
