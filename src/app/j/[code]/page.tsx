@@ -4,13 +4,14 @@ import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { TopBar } from '@/components/TopBar'
 import { cx, ui } from '@/components/ui'
 import { joinPage } from '@/lib/server/clubs'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params
   const viewer = await requireViewer(`/j/${code}`)
   const { t } = await getT()
   const page = joinPage(await getCtx(), viewer.accountId, code)
+  if (page) await trackView('join', { clubId: page.club.id })
 
   return (
     <>

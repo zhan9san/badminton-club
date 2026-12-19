@@ -15,8 +15,8 @@ rules and standings rules are unchanged. Identity, access and multi-club
 support are new.
 
 The product is text-only and is designed to run on one existing server and
-free service tiers. It runs at `https://bm.xiti.fyi` (see Section 18) and
-locally for development (see Section 20). It does not include photos, chat,
+free service tiers. It runs at `https://bm.xiti.fyi` (see Section 19) and
+locally for development (see Section 21). It does not include photos, chat,
 payments, live point-by-point scoring, or emails other than login codes.
 
 ## 2. Goals
@@ -30,6 +30,7 @@ payments, live point-by-point scoring, or emails other than login codes.
   session standings.
 - Let several clubs use the same site, each seeing only its own data.
 - Work well on a phone at the court, in English and Chinese.
+- Let the platform owner see whether and how the site is used.
 - Cost nothing to run.
 
 ## 3. Non-Goals
@@ -43,7 +44,8 @@ The first version must **not** include:
 - Point-by-point scoring, live scoreboards or real-time updates
 - All-time or cross-club rankings, charts, advanced statistics or exports
   (standings of a session, and of a sign-up across its sessions, are in
-  scope; see Sections 13.1 and 13.2)
+  scope; see Sections 13.1 and 13.2; so are the platform owner's usage
+  numbers, without charts or exports; see Section 16)
 - Singles, mixed doubles, multiple courts, knockouts, leagues or tournaments
 - Player counts other than 5 to 8
 - Re-generating remaining matches after a session has started
@@ -113,9 +115,12 @@ app. This is not a club role. The platform owner can:
 
 - Create a club and name its first administrator
 - See the list of all clubs with their administrators and member counts
+- See how the site is used: usage numbers and which screens each account
+  opened, and when (Section 16)
 
 The platform owner cannot see a club's sessions, players or scores unless they
-are also a member of that club.
+are also a member of that club. `Usage` shows only who opened which screen,
+and when.
 
 ## 5. Accounts and Login
 
@@ -315,6 +320,8 @@ existing player.
   club.
 - Members see player names only. Email addresses are visible only to the
   club's administrators, and administrators' emails to the platform owner.
+  The platform owner also sees the emails of accounts in `Usage`'s page log
+  (Section 16.4).
 - An account holder who is not a member of a club, including one with a
   pending or declined request, sees only that club's name.
 - Only administrators may create, edit, delete or score sessions; open,
@@ -679,8 +686,8 @@ works in a desktop browser. Scores are picked on scroll wheels, so entering a
 score never opens the keyboard; on a computer the arrow keys also move them.
 
 The top bar shows the current club, which the user taps to switch clubs, and a
-menu with `Language`, `Account` and `Sign out`. The app remembers the last
-club used.
+menu with `Language`, `Account` and `Sign out`; the platform owner's menu
+also has `Platform`. The app remembers the last club used.
 
 ### 11.1 Login
 
@@ -690,6 +697,7 @@ Email  [                    ]
 [ Send code ]
 Use password instead
 English | 中文
+We record which pages you open to see how the site is used. ...
 ```
 
 Code entry:
@@ -975,11 +983,13 @@ Wednesday Badminton         [ Open ] [ Leave ]
 Sunday Smash                [ Open ] [ Leave ]
 [ Create a club ]
 [ Sign out ]
+We record which pages you open to see how the site is used. ...
 ```
 
 ### 11.14 Platform (Platform Owner)
 
 ```text
+Platform                               [ Usage ]
 Clubs
 Wednesday Badminton   Admins: Jack   Members: 8
 Sunday Smash          Admins: Amy    Members: 6
@@ -1101,6 +1111,51 @@ Waiting list:
 Sign up: https://bm.xiti.fyi/…
 ```
 
+### 11.17 Usage (Platform Owner)
+
+Opened from `Platform`. The rules are in Section 16.
+
+```text
+Usage                      Times: Asia/Shanghai
+Active accounts   7 days: 12   30 days: 18
+New accounts      30 days: 3
+Active clubs      30 days: 2 of 3
+
+Active accounts per week
+2026-12-14  12  (so far)
+2026-12-07  10
+2026-11-30  11
+...
+
+Clubs, last 30 days
+Wednesday Badminton       Last used 2026-12-18
+  Active members 9 of 12 · Sign-ups 4
+  Sessions 6 · Scores 58
+Sunday Smash              Last used 2026-10-02
+  Active members 0 of 6 · Sign-ups 0
+  Sessions 0 · Scores 0
+
+Page log                  Showing: everyone
+2026-12-18 21:04  amy@example.com
+  Wednesday Badminton · Amy · Session Detail
+2026-12-18 20:58  kevin@example.com
+  Account
+[ Older ]
+```
+
+- The summary counts active accounts in the last 7 and 30 days, accounts
+  created in the last 30 days, and active clubs in the last 30 days out of all
+  clubs.
+- `Active accounts per week` lists the last 12 weeks, newest first. The
+  current week is marked `(so far)`.
+- `Clubs` lists every club, most recently used first. For the last 30 days it
+  shows active members out of members with an account, sign-ups created,
+  sessions started and scores recorded. `Last used` is the latest day anyone
+  opened one of the club's screens or saved anything in it.
+- The page log is newest first, 50 per page, with `Older` for the next page.
+  Tapping an email shows only that account's views; tapping a club shows only
+  that club's. `Show all` clears the filter.
+
 ## 12. Schedule Requirements
 
 The schedule is generated before it is confirmed.
@@ -1221,7 +1276,75 @@ A sign-up with sessions also ranks everyone who played in them, on its
 - A sign-up's date, times and deadline are in the club's time zone. It has
   started at its start time and ended at its end time.
 
-## 16. Data Model
+## 16. Usage Statistics
+
+The platform owner needs to know whether the site is used, by whom and for
+what. The app records which pages logged-in people open and shows it, with
+usage numbers, on `Usage` (Section 11.17), which only the platform owner can
+open.
+
+### 16.1 What Is Recorded
+
+- **Page views**: each time an account holder opens a screen, the app records
+  the account, the screen (such as `Club Home` or `Session Detail`, plus the
+  tab when the screen has tabs, such as `Sign-up · Standings`), the club when
+  the screen belongs to one, and the time. A screen opened through a club's
+  join link belongs to that club.
+- Opening the same screen and tab of the same club again within one minute is
+  recorded once, so reloads do not count twice.
+- Only which screen was opened is recorded, not what it showed, such as which
+  session or sign-up.
+- **Daily activity**: for each day an account opens at least one screen, the
+  app records the account and the date.
+- Not recorded:
+  - Visitors who are not logged in. Overall traffic, including visitors, is
+    read in Cloudflare's analytics for `bm.xiti.fyi`, not in the app.
+  - The platform owner's own page views and activity.
+  - Error pages and what people save or change. Saved changes are already
+    stored with who made them and when, such as who signed up, created a
+    session or recorded a score.
+
+### 16.2 How Long It Is Kept
+
+- Page views are kept for 90 days and daily activity for 13 months. Older
+  records are removed automatically every day.
+- Usage data appears only on `Usage`. It cannot be exported or downloaded.
+- Nightly backups contain usage data like all other data (Section 19.1).
+
+### 16.3 Telling Users
+
+The login screen and `Account` show one line in the user's language:
+
+```text
+We record which pages you open to see how the site is used. Only the site
+owner can see it, and it is kept for 90 days.
+```
+
+### 16.4 Who Can See It
+
+- Only the platform owner can open `Usage`, from `Platform`. Anyone else who
+  opens its address gets the not-found page.
+- Club administrators and members cannot see usage data, not even their own
+  or their club's.
+- `Usage` shows the email of each account in the page log, and its player
+  name in the club of the page viewed. It never shows what a page contained.
+
+### 16.5 Numbers Shown
+
+- **Active account**: an account that opened at least one screen in the
+  period.
+- **Active member** of a club: a member whose account opened at least one of
+  the club's screens in the period.
+- **Active club**: a club where, in the period, at least one member opened one
+  of its screens, or a sign-up was created, a session started or a score
+  recorded.
+- "Last 7 days" and "last 30 days" include today.
+- Weeks start on Monday.
+- All dates and times on `Usage` are in the platform time zone, which is set
+  once during deployment, like the platform owner's email. It defaults to UTC.
+- Numbers are calculated when `Usage` is opened and never stored.
+
+## 17. Data Model
 
 These are logical records; exact names may differ in implementation.
 
@@ -1252,15 +1375,19 @@ These are logical records; exact names may differ in implementation.
 - **Login code**: email, purpose (`login` or `change email`), the code (stored
   only in a one-way form), expiry time and wrong-entry count.
 - **Login**: account, browser description, last used time and expiry time.
+- **Page view**: account, club (optional), screen and tab, time. Kept for 90
+  days.
+- **Daily activity**: account and date in the platform time zone. Kept for 13
+  months.
 
 Sessions are saved only when the schedule is confirmed or a session is
 cloned; drafts in `New Session` exist only on the administrator's screen.
 
-## 17. Concurrency and Data Integrity
+## 18. Concurrency and Data Integrity
 
 Several administrators may have the same session open.
 
-### 17.1 Save Result
+### 18.1 Save Result
 
 A save-result request includes the match, both scores and the match version
 the administrator saw. The server must:
@@ -1276,12 +1403,12 @@ the administrator saw. The server must:
 6. If the match was played later and is no longer `current`, reject the save
    and show the current match.
 
-### 17.2 Score Correction
+### 18.2 Score Correction
 
 Score correction uses the same version check. The confirmation shows the
 currently saved score before it is replaced.
 
-### 17.3 Other Rules
+### 18.3 Other Rules
 
 - If two administrators handle the same join request, the second one sees that
   it has already been handled.
@@ -1301,7 +1428,7 @@ currently saved score before it is replaced.
 - Changing or deleting a session up next is refused once it has started; the
   administrator is told it has started.
 
-### 17.4 Lost Connection and Updates
+### 18.4 Lost Connection and Updates
 
 - If a tap cannot reach the server, because the phone lost its connection or
   the app is restarting for an update, nothing is saved. The screen says so in
@@ -1314,9 +1441,9 @@ currently saved score before it is replaced.
 - Any other unexpected failure shows a page in the user's language with a
   button to reload, instead of a technical error page.
 
-## 18. Platform, Hosting and Cost
+## 19. Platform, Hosting and Cost
 
-### 18.1 Hosting
+### 19.1 Hosting
 
 - Web address: `https://bm.xiti.fyi`. The `xiti.fyi` domain is managed in
   Cloudflare.
@@ -1334,7 +1461,7 @@ currently saved score before it is replaced.
   and the previous version is kept for a rollback. Only a version that passed
   the tests on the main branch is deployed.
 
-### 18.2 Email
+### 19.2 Email
 
 - Login and email-change codes are sent through Resend's free plan. At the
   time of writing it allows 100 emails per day and 3,000 per month.
@@ -1342,7 +1469,7 @@ currently saved score before it is replaced.
   domain is verified in Resend by adding the DNS records Resend provides in
   Cloudflare. It is send-only and has no mailbox.
 
-### 18.3 Cost Rules
+### 19.3 Cost Rules
 
 - Use only free tiers. No paid services.
 - A free Cloudflare Turnstile check protects code requests from bots, which
@@ -1353,8 +1480,11 @@ currently saved score before it is replaced.
   events.
 - Paginate history and session lists; default to 20 records.
 - Calculate standings and history totals when viewed; do not store them.
+- Record at most one page view per account, screen and club per minute, and
+  one daily activity per account per day. Remove expired usage records daily
+  (Section 16.2).
 
-## 19. Risks
+## 20. Risks
 
 - **Access from mainland China**: users there reach the site through
   Cloudflare's global network, which can be slow or unstable at times. The site
@@ -1366,11 +1496,15 @@ currently saved score before it is replaced.
 - **Daily email limit**: all clubs share 100 emails per day. Logins that last
   30 days and optional passwords keep usage low. If the limit is reached, code
   login pauses until the next day.
+- **Personal data in the page log**: the log shows which screens each person
+  opened and when. Only the platform owner can see it, users are told about
+  it, it is kept for 90 days, and it is never exported or copied off the
+  server except in the nightly backups.
 - **Single server**: if `vmiss` is lost, backups stored on it are lost too.
   Copying backups off the server is recommended but not part of the first
   version.
 
-## 20. Local Development
+## 21. Local Development
 
 The app runs on a developer's computer with no accounts, keys or Docker. It
 needs Node.js 24 or later.
@@ -1402,14 +1536,14 @@ npm run dev
   matches a player without an account.
 - Local data is stored in `data/dev.db`, which is not committed.
 
-## 21. Testing
+## 22. Testing
 
 `npm test` runs every test. Neither suite needs network access.
 
-### 21.1 Behavior Tests
+### 22.1 Behavior Tests
 
 - Written as Given/When/Then scenarios in `features/`, one file per area.
-  Together they cover every acceptance criterion in Section 22.
+  Together they cover every acceptance criterion in Section 23.
 - Each scenario runs against the real app in a phone-size browser (360 pixels
   wide), with a fresh database. Codes are read from the local inbox, as in
   local development.
@@ -1422,7 +1556,7 @@ npm run dev
 - `npm run test:behavior` runs them. `npm run test:behavior:ui` opens them in
   a window to watch them step by step.
 
-### 21.2 Unit Tests
+### 22.2 Unit Tests
 
 - Schedule generation: hundreds of generated schedules for 5 to 8 players
   are checked against every rule in Section 12, and tampered schedules are
@@ -1437,16 +1571,16 @@ npm run dev
 - Every English message exists in Chinese with the same placeholders.
 - `npm run test:unit` runs them.
 
-### 21.3 Continuous Integration
+### 22.3 Continuous Integration
 
 A GitHub Actions workflow runs the type check and `npm test` on Node.js 24 and
 26 once for every pull request, on the pull request merged with the main
 branch, and again for every push to the main branch. The main branch run
 catches pull requests that pass alone but break together.
 
-## 22. Acceptance Criteria
+## 23. Acceptance Criteria
 
-### 22.1 Login and Accounts
+### 23.1 Login and Accounts
 
 - [ ] A new email receives a code, and entering it creates the account; there
   is no separate registration form.
@@ -1463,7 +1597,7 @@ catches pull requests that pass alone but break together.
 - [ ] Changing email requires a code sent to the new address; changing
   password or email signs out other browsers.
 
-### 22.2 Clubs and Membership
+### 23.2 Clubs and Membership
 
 - [ ] Any account holder can create a club and becomes its administrator,
   with at most 5 clubs per account.
@@ -1482,7 +1616,7 @@ catches pull requests that pass alone but break together.
   and its history remain.
 - [ ] One account can belong to several clubs and switch between them.
 
-### 22.3 Players and Administrators
+### 23.3 Players and Administrators
 
 - [ ] An administrator can add, rename, deactivate, reactivate and select
   players.
@@ -1497,7 +1631,7 @@ catches pull requests that pass alone but break together.
 - [ ] An administrator can give and remove administrator rights; the last
   administrator cannot be removed, demoted or leave.
 
-### 22.4 Visibility
+### 23.4 Visibility
 
 - [ ] A member can see every session, match, score and standings table of
   their club.
@@ -1507,13 +1641,13 @@ catches pull requests that pass alone but break together.
 - [ ] Only administrators see email addresses.
 - [ ] `My Matches` and `My History` show only the user's own player.
 
-### 22.5 Five-Player Schedule
+### 23.5 Five-Player Schedule
 
 - [ ] Selecting exactly five players generates exactly five matches.
 - [ ] Each player appears exactly four times.
 - [ ] Every pair is teammates exactly once.
 
-### 22.6 Six-Player Schedule
+### 23.6 Six-Player Schedule
 
 - [ ] Selecting exactly six players generates exactly nine matches.
 - [ ] Each player appears exactly six times.
@@ -1522,7 +1656,7 @@ catches pull requests that pass alone but break together.
   row.
 - [ ] Repeated teammate pairs do not play back to back.
 
-### 22.7 Seven- and Eight-Player Schedules
+### 23.7 Seven- and Eight-Player Schedules
 
 - [ ] Selecting exactly seven players generates exactly seven matches, and
   each player appears exactly four times.
@@ -1532,7 +1666,7 @@ catches pull requests that pass alone but break together.
 - [ ] No player sits out more than two matches in a row or plays more than
   three in a row.
 
-### 22.8 Session Flow
+### 23.8 Session Flow
 
 - [ ] The administrator can review all generated matches before starting.
 - [ ] The administrator can regenerate only before confirming the schedule.
@@ -1572,7 +1706,7 @@ catches pull requests that pass alone but break together.
 - [ ] While a session is active, Home shows the current match to
   administrators and other members, and the next match to its players.
 
-### 22.9 Sign-ups
+### 23.9 Sign-ups
 
 - [ ] An administrator can open a sign-up with a date, start and end time,
   venue, 5 to 8 spots, and a deadline that is filled in as 2 hours before the
@@ -1616,7 +1750,7 @@ catches pull requests that pass alone but break together.
 - [ ] Sessions started with `New Session` are independent.
 - [ ] Deleting a sign-up keeps its sessions and their scores.
 
-### 22.10 Scores
+### 23.10 Scores
 
 - [ ] Only administrators of the club can save or edit final scores.
 - [ ] Equal scores and invalid values are rejected.
@@ -1633,7 +1767,7 @@ catches pull requests that pass alone but break together.
 - [ ] A session page opened before a new version is deployed still saves
   scores after it.
 
-### 22.11 History and Standings
+### 23.11 History and Standings
 
 - [ ] `My History` lists only the player's finished matches in the current
   club, newest first, 20 at a time.
@@ -1649,7 +1783,7 @@ catches pull requests that pass alone but break together.
   not in every session.
 - [ ] The viewer's own row is highlighted in both standings.
 
-### 22.12 Language and Device
+### 23.12 Language and Device
 
 - [ ] Every screen, message and email is available in English and Chinese.
 - [ ] An unexpected failure shows an error page in the user's language with
@@ -1659,7 +1793,29 @@ catches pull requests that pass alone but break together.
 - [ ] Every screen works on a phone 360 pixels wide without sideways
   scrolling.
 
-## 23. Future Enhancements (Out of Scope)
+### 23.13 Usage Statistics
+
+- [ ] Each screen an account holder opens is recorded with the account, the
+  screen and tab, the club when there is one, and the time; opening the same
+  screen and tab of the same club again within one minute is recorded once.
+- [ ] Visitors who are not logged in and the platform owner are not recorded.
+- [ ] Each day an account opens a screen is recorded once as daily activity.
+- [ ] Only the platform owner can open `Usage`, from `Platform`; anyone else
+  gets the not-found page.
+- [ ] `Usage` shows active accounts in the last 7 and 30 days, accounts
+  created in the last 30 days, and active clubs in the last 30 days.
+- [ ] `Usage` shows active accounts for each of the last 12 weeks, weeks
+  starting on Monday in the platform time zone.
+- [ ] Each club shows its active members, sign-ups, sessions started and
+  scores recorded in the last 30 days, and the day it was last used.
+- [ ] The page log is newest first, 50 per page, and can be filtered by
+  account or club; it never shows what a page contained.
+- [ ] Page views older than 90 days and daily activity older than 13 months
+  are removed.
+- [ ] The login screen and `Account` tell users which pages they open is
+  recorded, in English and Chinese.
+
+## 24. Future Enhancements (Out of Scope)
 
 - Nine or more players
 - Repeating sign-ups every week automatically
@@ -1677,3 +1833,5 @@ catches pull requests that pass alone but break together.
 - Deleting accounts and clubs within the app
 - Copying backups off the server
 - Fee splitting
+- Club administrators seeing their own club's usage
+- Exporting usage data

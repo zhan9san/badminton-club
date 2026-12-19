@@ -13,7 +13,7 @@ import { copyText } from '@/lib/domain/signups'
 import { leaders, type StandingRow } from '@/lib/domain/standings'
 import { orNotFound } from '@/lib/server/pages'
 import { signupDetail, type SignupSession } from '@/lib/server/signups'
-import { getCtx, getT, requireViewer, siteUrl } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, siteUrl, trackView } from '@/lib/server/web'
 import { SignupActions, signupHeading } from '../SignupActions'
 import { EditSignup } from '../SignupForm'
 
@@ -36,6 +36,10 @@ export default async function SignupPage({
   const base = `/c/${clubId}/signups/${signup.id}`
   // Tabs appear once a session has started from the sign-up.
   const hasTabs = sessions.length > 0
+  const chosen = chosenTab((await searchParams).tab, TABS)
+  // It opens on the session being played, and otherwise on the results.
+  const fallback = signup.liveSessionId ? 'sessions' : 'standings'
+  await trackView('signup', { clubId, tab: hasTabs ? (chosen ?? fallback) : null })
   const link = `${await siteUrl()}/s/${signup.id}`
   const text = copyText(
     {
@@ -269,9 +273,8 @@ export default async function SignupPage({
         <Tabs
           label={t('signup.tabs')}
           base={base}
-          chosen={chosenTab((await searchParams).tab, TABS)}
-          // It opens on the session being played, and otherwise on the results.
-          fallback={signup.liveSessionId ? 'sessions' : 'standings'}
+          chosen={chosen}
+          fallback={fallback}
           items={[
             { key: 'list', label: t('signup.tabList'), count: `${signup.list.length}/${signup.spots}`, panel: listTab },
             { key: 'sessions', label: t('signup.tabSessions'), count: String(sessions.length), panel: sessionsTab },

@@ -4,7 +4,7 @@ import { cx, ui } from '@/components/ui'
 import { orNotFound } from '@/lib/server/pages'
 import { listSessions } from '@/lib/server/sessions'
 import { requireMember } from '@/lib/server/clubs'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 
 export default async function SessionsPage({
   params,
@@ -20,6 +20,7 @@ export default async function SessionsPage({
   const { t } = await getT()
   const data = orNotFound(() => listSessions(ctx, viewer.accountId, clubId, Number(page) || 1))
   const { me } = requireMember(ctx, viewer.accountId, clubId)
+  await trackView('sessions', { clubId })
   const base = `/c/${clubId}/sessions`
 
   return (

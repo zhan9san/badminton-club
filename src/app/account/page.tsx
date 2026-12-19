@@ -7,7 +7,7 @@ import { TopBar } from '@/components/TopBar'
 import { cx, ui } from '@/components/ui'
 import { MIN_PASSWORD } from '@/lib/server/auth'
 import { myClubs, myJoinRequests } from '@/lib/server/clubs'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 import { signOutAction } from '@/app/actions/auth'
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ emailChanged?: string }> }) {
@@ -17,6 +17,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const { lang, t } = await getT()
   const clubs = myClubs(ctx, viewer.accountId)
   const requests = myJoinRequests(ctx, viewer.accountId)
+  await trackView('account')
 
   return (
     <>
@@ -111,6 +112,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             {t('menu.signOut')}
           </button>
         </form>
+        <p className={cx(ui.muted, 'mt-6')}>{t('usage.notice')}</p>
       </main>
     </>
   )

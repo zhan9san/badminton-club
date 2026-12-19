@@ -19,7 +19,8 @@ Environment=MAIL_MODE=resend
 Environment=NEXT_TELEMETRY_DISABLED=1
 # Keeps the JavaScript heap well under the memory cap below.
 Environment=NODE_OPTIONS=--max-old-space-size=160
-# AUTH_SECRET, RESEND_API_KEY, the Turnstile keys and PLATFORM_OWNER_EMAIL.
+# AUTH_SECRET, RESEND_API_KEY, the Turnstile keys, PLATFORM_OWNER_EMAIL and
+# PLATFORM_TIME_ZONE.
 EnvironmentFile=/etc/badminton/app.env
 ExecStart=/opt/badminton/node/bin/node /opt/badminton/app/server.js
 # Node exits with 143 when stopped (SIGTERM); that is a clean stop, not a failure.

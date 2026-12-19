@@ -4,10 +4,11 @@ import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { TopBar } from '@/components/TopBar'
 import { cx, ui } from '@/components/ui'
 import { pendingEmailChange } from '@/lib/server/auth'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 
 export default async function ChangeEmailPage() {
   const viewer = await requireViewer('/account/email')
+  await trackView('changeEmail')
   const { t } = await getT()
   const pending = pendingEmailChange(await getCtx(), viewer)
   return (

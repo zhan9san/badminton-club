@@ -2,7 +2,7 @@ import { ui } from '@/components/ui'
 import { formatWinRate } from '@/lib/domain/format'
 import { orNotFound } from '@/lib/server/pages'
 import { myHistory } from '@/lib/server/sessions'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 import { HistoryList } from './HistoryList'
 
 export default async function HistoryPage({ params }: { params: Promise<{ clubId: string }> }) {
@@ -11,6 +11,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ clubId
   const ctx = await getCtx()
   const { t } = await getT()
   const page = orNotFound(() => myHistory(ctx, viewer.accountId, clubId, 0))
+  await trackView('myHistory', { clubId })
   const { totals } = page
   const stats = [
     [t('history.total'), totals.matches, 'total'],

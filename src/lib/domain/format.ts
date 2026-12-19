@@ -62,6 +62,38 @@ export function dateTimeIn(timeZone: string, at: number): string {
   return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`
 }
 
+// The YYYY-MM-DD date `days` after the given one, or before it when negative.
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+// The YYYY-MM-DD date `months` after the given one, or before it when negative. A day the
+// month does not have runs on into the next month, as 2026-03-31 minus one month is 2026-03-03.
+export function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1 + months, d)).toISOString().slice(0, 10)
+}
+
+// The Monday of the week a YYYY-MM-DD date is in.
+export function mondayOf(date: string): string {
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay()
+  return addDays(date, -((weekday + 6) % 7))
+}
+
+// The moment a YYYY-MM-DD date starts in the given IANA time zone.
+export function startOfDayIn(timeZone: string, date: string): number {
+  const midnightUtc = Date.parse(`${date}T00:00:00Z`)
+  let at = midnightUtc
+  // Twice, so a date on which the clocks change still lands on its own midnight.
+  for (let i = 0; i < 2; i++) {
+    const wall = Date.parse(`${dateTimeIn(timeZone, at).replace(' ', 'T')}:00Z`)
+    at = midnightUtc - (wall - at)
+  }
+  return at
+}
+
 export function isValidTimeZone(value: string): boolean {
   if (!value) return false
   try {

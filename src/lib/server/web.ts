@@ -8,6 +8,7 @@ import type { Ctx } from './context'
 import { getDb } from './db'
 import { isAppError } from './errors'
 import { endExpiredSessions } from './sessions'
+import { recordView, type View } from './usage'
 
 export const SESSION_COOKIE = 'bc_session'
 export const LANG_COOKIE = 'bc_lang'
@@ -41,6 +42,21 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   }
   return viewer
 })
+
+// Records that the logged-in person opened this screen, for the Usage screen. A link the
+// browser fetches ahead of a tap, and the page sent back after a form is saved, are not views.
+// A failure here never stops the page from showing.
+export async function trackView(screen: View['screen'], options: Omit<View, 'screen'> = {}) {
+  const viewer = await getViewer()
+  if (!viewer || viewer.isOwner) return
+  const h = await headers()
+  if (h.has('next-router-prefetch') || h.has('next-action')) return
+  try {
+    recordView(await getCtx(), viewer, { screen, ...options })
+  } catch (error) {
+    console.error('Could not record a page view', error)
+  }
+}
 
 export async function requireViewer(next?: string): Promise<Viewer> {
   const viewer = await getViewer()

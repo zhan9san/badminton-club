@@ -3,7 +3,7 @@ import { todayIn } from '@/lib/domain/format'
 import { activePlayers, requireAdmin } from '@/lib/server/clubs'
 import { newSessionStart, waitingSessionDraft } from '@/lib/server/sessions'
 import { orNotFound } from '@/lib/server/pages'
-import { getCtx, requireViewer } from '@/lib/server/web'
+import { getCtx, requireViewer, trackView } from '@/lib/server/web'
 import { NewSession } from './NewSession'
 
 export default async function NewSessionPage({
@@ -22,6 +22,7 @@ export default async function NewSessionPage({
   const ctx = await getCtx()
   const { club } = orNotFound(() => requireAdmin(ctx, viewer.accountId, clubId))
   const players = activePlayers(ctx, viewer.accountId, clubId)
+  await trackView('newSession', { clubId })
   const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
   if (text(replace)) {
     const draft = orNotFound(() => waitingSessionDraft(ctx, viewer.accountId, text(replace)!))

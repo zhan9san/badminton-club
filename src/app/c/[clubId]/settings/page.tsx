@@ -6,7 +6,7 @@ import { cx, ui } from '@/components/ui'
 import { allTimeZones } from '@/lib/domain/format'
 import { requireMember } from '@/lib/server/clubs'
 import { orNotFound } from '@/lib/server/pages'
-import { getCtx, getT, requireViewer, siteUrl } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, siteUrl, trackView } from '@/lib/server/web'
 
 export default async function SettingsPage({ params }: { params: Promise<{ clubId: string }> }) {
   const { clubId } = await params
@@ -14,6 +14,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ clubI
   const ctx = await getCtx()
   const { t } = await getT()
   const { club, me } = orNotFound(() => requireMember(ctx, viewer.accountId, clubId))
+  await trackView('settings', { clubId })
   const isAdmin = me.role === 'admin'
   const joinLink = `${await siteUrl()}/j/${club.join_code}`
 
