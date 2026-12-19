@@ -4,6 +4,7 @@
 #
 #   deploy/server-env.sh                                       # to root@vmiss
 #   PLATFORM_OWNER_EMAIL=you@example.com deploy/server-env.sh  # also set the owner
+#   PLATFORM_TIME_ZONE=Asia/Shanghai deploy/server-env.sh      # the owner's Usage times (default UTC)
 #   DEPLOY_HOST=root@other deploy/server-env.sh
 #
 # Reads the Resend key from ~/.config/xiti/resend-key, and the Turnstile keys
@@ -31,6 +32,9 @@ else
 fi
 if [ -n "${PLATFORM_OWNER_EMAIL:-}" ]; then
   settings+=$'\n'"PLATFORM_OWNER_EMAIL=$PLATFORM_OWNER_EMAIL"
+fi
+if [ -n "${PLATFORM_TIME_ZONE:-}" ]; then
+  settings+=$'\n'"PLATFORM_TIME_ZONE=$PLATFORM_TIME_ZONE"
 fi
 
 echo "== Update /etc/badminton/app.env on $HOST: $(printf '%s\n' "$settings" | cut -d= -f1 | paste -sd ' ' -)"

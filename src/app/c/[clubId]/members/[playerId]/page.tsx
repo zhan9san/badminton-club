@@ -13,7 +13,7 @@ import { playerTags } from '@/components/playerTags'
 import { cx, ui } from '@/components/ui'
 import { listPlayers, mergePreview, playerDetail } from '@/lib/server/clubs'
 import { orNotFound } from '@/lib/server/pages'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 
 export default async function PlayerPage({
   params,
@@ -31,6 +31,7 @@ export default async function PlayerPage({
   if (player.clubId !== clubId) notFound()
   const others = listPlayers(ctx, viewer.accountId, clubId).filter((p) => p.id !== player.id)
   const preview = mergeInto ? orNotFound(() => mergePreview(ctx, viewer.accountId, player.id, mergeInto)) : null
+  await trackView('player', { clubId })
   const accountText = (status: string) => t(status === 'account' ? 'merge.hasAccount' : 'merge.noAccount')
 
   return (

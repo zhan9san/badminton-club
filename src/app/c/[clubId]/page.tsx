@@ -3,7 +3,7 @@ import { cx, ui } from '@/components/ui'
 import { orNotFound } from '@/lib/server/pages'
 import { clubHome, type HomeCard } from '@/lib/server/sessions'
 import { homeSignups } from '@/lib/server/signups'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 import type { Translate } from '@/lib/i18n/messages'
 import { SignupActions, signupHeading } from './signups/SignupActions'
 
@@ -30,6 +30,7 @@ export default async function ClubHomePage({ params }: { params: Promise<{ clubI
   const { t } = await getT()
   const ctx = await getCtx()
   const home = orNotFound(() => clubHome(ctx, viewer.accountId, clubId))
+  await trackView('home', { clubId })
   const signups = homeSignups(ctx, viewer.accountId, clubId)
   const isAdmin = home.me.role === 'admin'
   const base = `/c/${clubId}`

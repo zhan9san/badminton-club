@@ -5,12 +5,13 @@ import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { TopBar } from '@/components/TopBar'
 import { cx, ui } from '@/components/ui'
 import { myClubs, myJoinRequests } from '@/lib/server/clubs'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 
 export default async function WelcomePage() {
   const viewer = await requireViewer()
   const ctx = await getCtx()
   if (myClubs(ctx, viewer.accountId).length > 0) redirect('/')
+  await trackView('welcome')
   const { t } = await getT()
   const requests = myJoinRequests(ctx, viewer.accountId)
   const pending = requests.filter((r) => r.status === 'pending')

@@ -9,7 +9,7 @@ import { cx, ui } from '@/components/ui'
 import { pairLabel } from '@/lib/domain/format'
 import { orNotFound } from '@/lib/server/pages'
 import { completedTitle, sessionDetail, type MatchView } from '@/lib/server/sessions'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 import { signupHeading } from '../../signups/SignupActions'
 import { CloneSession } from './CloneSession'
 import { EditSession } from './EditSession'
@@ -37,6 +37,9 @@ export default async function SessionPage({
   const active = session.status === 'active'
   const waiting = session.status === 'waiting'
   const { tab, after } = await searchParams
+  // A session being played or up next opens on its matches; a completed one on its results.
+  const fallback = session.status === 'completed' ? 'standings' : 'matches'
+  await trackView('session', { clubId, tab: chosenTab(tab, TABS) ?? fallback })
   // Set when the previous session's last score or End Session started this one.
   const previous = active ? completedTitle(ctx, viewer.accountId, clubId, after) : null
   const label = (team: string[]) => pairLabel(team, names)
@@ -112,8 +115,7 @@ export default async function SessionPage({
         label={t('session.tabs')}
         base={`/c/${clubId}/sessions/${session.id}`}
         chosen={chosenTab(tab, TABS)}
-        // A session being played or up next opens on its matches; a completed one on its results.
-        fallback={session.status === 'completed' ? 'standings' : 'matches'}
+        fallback={fallback}
         items={[
           {
             key: 'matches',

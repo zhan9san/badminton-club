@@ -20,6 +20,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <LoginForm next={target} siteKey={siteKey} />
         </div>
         <p className={`${ui.muted} mt-4`}>{t('login.hint')}</p>
+        <p className={`${ui.muted} mt-4`}>{t('usage.notice')}</p>
       </main>
     </>
   )

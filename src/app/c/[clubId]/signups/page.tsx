@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { cx, ui } from '@/components/ui'
 import { orNotFound } from '@/lib/server/pages'
 import { listSignups } from '@/lib/server/signups'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 import { signupHeading } from './SignupActions'
 
 export default async function SignupsPage({
@@ -18,6 +18,7 @@ export default async function SignupsPage({
   const ctx = await getCtx()
   const { t } = await getT()
   const data = orNotFound(() => listSignups(ctx, viewer.accountId, clubId, Number(page) || 1))
+  await trackView('signups', { clubId })
   const base = `/c/${clubId}/signups`
 
   return (

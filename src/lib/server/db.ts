@@ -202,6 +202,28 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX sessions_line ON sessions(line_id, status, created_at);
   `,
+  // Usage statistics for the platform owner: which screen each account opened and when, and
+  // each day an account used the app (a date in the platform time zone). Both are trimmed
+  // daily: page views after 90 days, daily activity after 13 months.
+  `
+  CREATE TABLE page_views (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    club_id TEXT,
+    screen TEXT NOT NULL,
+    tab TEXT,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX page_views_at ON page_views(at);
+  CREATE INDEX page_views_account ON page_views(account_id, at);
+  CREATE INDEX page_views_club ON page_views(club_id, at);
+  CREATE TABLE daily_activity (
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    PRIMARY KEY (account_id, day)
+  );
+  CREATE INDEX daily_activity_day ON daily_activity(day);
+  `,
 ]
 
 export function openDb(path: string): Db {

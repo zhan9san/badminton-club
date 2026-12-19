@@ -9,7 +9,7 @@ import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { cx, ui } from '@/components/ui'
 import { listJoinRequests, listPlayers, type PlayerListItem } from '@/lib/server/clubs'
 import { orNotFound } from '@/lib/server/pages'
-import { getCtx, getT, requireViewer } from '@/lib/server/web'
+import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 import { playerTags } from '@/components/playerTags'
 
 
@@ -19,6 +19,7 @@ export default async function MembersPage({ params }: { params: Promise<{ clubId
   const ctx = await getCtx()
   const { t } = await getT()
   const requests = orNotFound(() => listJoinRequests(ctx, viewer.accountId, clubId))
+  await trackView('members', { clubId })
   const players = listPlayers(ctx, viewer.accountId, clubId)
 
   return (

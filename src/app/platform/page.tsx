@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { platformCreateClubAction } from '@/app/actions/clubs'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
@@ -17,7 +18,12 @@ export default async function PlatformPage() {
     <>
       <TopBar />
       <main className={ui.page}>
-        <h1 className={ui.h1}>{t('platform.title')}</h1>
+        <div className="mb-4 flex items-center justify-between">
+          <h1 className="text-xl font-semibold">{t('platform.title')}</h1>
+          <Link href="/platform/usage" className={cx(ui.button, ui.secondary)}>
+            {t('usage.title')}
+          </Link>
+        </div>
         <h2 className={ui.h2}>{t('platform.clubs')}</h2>
         {clubs.length === 0 ? (
           <p className={ui.muted}>{t('platform.none')}</p>

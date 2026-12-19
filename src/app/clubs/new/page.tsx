@@ -4,10 +4,11 @@ import { TimeZoneSelect } from '@/components/TimeZoneSelect'
 import { TopBar } from '@/components/TopBar'
 import { ui } from '@/components/ui'
 import { allTimeZones } from '@/lib/domain/format'
-import { getT, requireViewer } from '@/lib/server/web'
+import { getT, requireViewer, trackView } from '@/lib/server/web'
 
 export default async function NewClubPage() {
   await requireViewer('/clubs/new')
+  await trackView('createClub')
   const { t } = await getT()
   return (
     <>

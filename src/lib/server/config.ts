@@ -1,9 +1,12 @@
 import { normalizeEmail } from '@/lib/domain/email'
+import { isValidTimeZone } from '@/lib/domain/format'
 
 export interface Config {
   databasePath: string
   authSecret: string
   platformOwnerEmail: string | null
+  /** Dates and times on the platform owner's Usage screen, and the days of daily activity. */
+  platformTimeZone: string
   mailMode: 'dev' | 'resend'
   resendApiKey: string | null
   mailFrom: string
@@ -29,10 +32,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const authSecret = env.AUTH_SECRET || ''
   if (!authSecret && production) throw new Error('AUTH_SECRET must be set in production.')
   const appUrl = env.APP_URL || 'http://localhost:3000'
+  const platformTimeZone = env.PLATFORM_TIME_ZONE || 'UTC'
+  if (!isValidTimeZone(platformTimeZone)) throw new Error(`PLATFORM_TIME_ZONE "${platformTimeZone}" is not a time zone.`)
   return {
     databasePath: env.DATABASE_PATH || 'data/app.db',
     authSecret: authSecret || 'dev-only-secret',
     platformOwnerEmail: env.PLATFORM_OWNER_EMAIL ? normalizeEmail(env.PLATFORM_OWNER_EMAIL) : null,
+    platformTimeZone,
     mailMode,
     resendApiKey: env.RESEND_API_KEY || null,
     mailFrom: env.MAIL_FROM || 'Badminton Club <noreply@bm.xiti.fyi>',
