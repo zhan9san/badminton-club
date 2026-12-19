@@ -37,12 +37,22 @@ Feature: Language and phone screens
     Then I see the login page
     And I see "发送验证码"
 
-  Scenario: Switching language from the menu changes the account's language
+  Scenario: Switching language from the account page changes the account's language
     Given I am logged in as "Amy"
     When I open my account page
     And I click "中文"
     Then I see "我的俱乐部"
     And "Amy" has the language "zh"
+
+  Scenario: Switching language from Me changes the account's language
+    Given a club "Wed" with admin "Jack"
+    And I am logged in as "Jack"
+    When I open the home page of club "Wed"
+    And I tap "Me" in the tab bar
+    And I click "中文"
+    Then I see "语言"
+    And I see "退出登录"
+    And "Jack" has the language "zh"
 
   Scenario: Every screen fits a phone 360 pixels wide
     Given a club "Wed" with admin "Jack"
@@ -65,4 +75,5 @@ Feature: Language and phone screens
       | new sign-up      |
       | members          |
       | settings         |
+      | me               |
       | account          |

@@ -1,6 +1,6 @@
 import { DataTable } from 'playwright-bdd'
 import { get } from '../../src/lib/server/db'
-import { Given, Then, When, clickable, expect, submit } from './world'
+import { Given, Then, When, clickable, expect, meLink, submit } from './world'
 
 // ---------- Moving around ----------
 
@@ -135,7 +135,7 @@ Then('I see the login page', async ({ world }) => {
 })
 
 Then('I am logged in', async ({ world }) => {
-  await expect(world.page.getByLabel('Menu')).toBeVisible()
+  await expect(meLink(world.page)).toBeVisible()
   await expect(world.page).not.toHaveURL(/\/login/)
 })
 
@@ -179,6 +179,7 @@ Then(
       'new sign-up': `/c/${club.id}/signups/new`,
       members: `/c/${club.id}/members`,
       settings: `/c/${club.id}/settings`,
+      me: `/c/${club.id}/me`,
       account: '/account',
     }
     for (const { page } of table.hashes()) {

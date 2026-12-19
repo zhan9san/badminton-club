@@ -8,10 +8,11 @@ export interface TabItem<K extends string> {
   key: K
   label: string
   count?: string
+  icon?: ReactNode
   panel: ReactNode
 }
 
-// A row of tabs under a page's header, and the open tab's content. Each tab is a link with
+// A two- or three-part switch under a page's header, and the open tab's content. Each tab is a link with
 // ?tab=..., so going back to the page or sharing its link keeps the tab; switching tabs replaces
 // the history entry, so Back leaves the page instead of stepping through its tabs.
 // Without ?tab=, the page opens on `fallback`, and stays there while it refreshes: when the
@@ -33,7 +34,7 @@ export function Tabs<K extends string>({
   const current = chosen ?? opened
   return (
     <>
-      <nav aria-label={label} className="-mx-4 mt-4 flex border-b border-slate-200 bg-white px-2" data-testid="tabs">
+      <nav aria-label={label} className="mt-4 grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-slate-200/70 p-1" data-testid="tabs">
         {items.map((item) => {
           const on = item.key === current
           return (
@@ -44,10 +45,11 @@ export function Tabs<K extends string>({
               scroll={false}
               aria-current={on ? 'page' : undefined}
               className={cx(
-                'flex min-h-12 flex-1 items-center justify-center gap-1 border-b-2 px-1 py-3 text-center',
-                on ? 'border-emerald-600 font-semibold text-emerald-700' : 'border-transparent font-medium text-slate-500',
+                'flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-1 py-2 text-center text-sm',
+                on ? 'bg-white font-semibold text-emerald-700 shadow-sm' : 'font-medium text-slate-500',
               )}
             >
+              {item.icon}
               {item.label}
               {item.count && (
                 <span

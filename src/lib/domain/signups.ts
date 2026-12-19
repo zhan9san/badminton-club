@@ -45,6 +45,15 @@ export function dayLabel(date: string, t: Translate): string {
   return `${t(`weekday.${weekdayOf(date)}`)} ${date}`
 }
 
+// A date as the three lines of a date tile: day of the week, day of the month and month.
+export function dateTile(date: string, t: Translate): { weekday: string; day: string; month: string } {
+  return {
+    weekday: t(`weekday.${weekdayOf(date)}`),
+    day: String(Number(date.slice(8, 10))),
+    month: t(`month.${Number(date.slice(5, 7))}`),
+  }
+}
+
 export interface SignupTimes {
   date: string
   start: string

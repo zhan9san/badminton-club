@@ -23,7 +23,8 @@ Feature: Visibility
   Scenario: My Matches shows only my own matches
     Given I am logged in as "Amy"
     When I open My Matches of club "Wed"
-    Then I see "No matches yet. An admin will add you to a session."
+    Then I see "No matches yet."
+    And I see "An admin will add you to a session."
 
   Scenario: Someone who is not a member sees nothing of the club
     Given I am logged in as "Nora"

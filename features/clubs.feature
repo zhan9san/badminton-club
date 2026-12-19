@@ -10,6 +10,8 @@ Feature: Clubs and membership
     And I fill "The name the club knows you by" with "Jack"
     And I click "Create club"
     Then I am on the home page of "Wednesday Badminton"
+    When I tap "Me" in the tab bar
+    Then I see "Administrator · Wednesday Badminton"
     And I see "Members"
 
   Scenario: An account can create at most 5 clubs
@@ -31,7 +33,8 @@ Feature: Clubs and membership
     Then I see "Club created."
     When I log in as "Lily" with an emailed code
     Then I am on the home page of "Owner Club"
-    And I see "Members"
+    When I tap "Me" in the tab bar
+    Then I see "Members"
 
   Scenario: A person requests to join and an admin approves them as a new player
     Given a club "Wed" with admin "Jack"
@@ -42,7 +45,7 @@ Feature: Clubs and membership
     Then I see "Waiting for an admin of Wed to approve."
     When I am logged in as "Jack"
     And I open the home page of club "Wed"
-    Then I see "1 join requests"
+    Then I see "1 join request"
     When I open the members page of club "Wed"
     And I click "Approve as new player"
     Then the players list shows "Nora" as "Account"

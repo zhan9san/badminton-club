@@ -1,20 +1,23 @@
+import { CalendarPlus, ChevronRight, Clock, ListOrdered, MapPin, Swords, Trophy, UserPlus } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { addToSignupAction, copyToNextWeekAction, deleteSignupAction, removeFromSignupAction } from '@/app/actions/signups'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
+import { Avatar } from '@/components/Avatar'
 import { CopyButton } from '@/components/CopyButton'
+import { DateTile, SpotsBar } from '@/components/DateTile'
 import { SessionBadge } from '@/components/SessionBadge'
 import { StandingsTable } from '@/components/StandingsTable'
 import { chosenTab } from '@/components/chosenTab'
 import { Tabs } from '@/components/Tabs'
 import { cx, ui } from '@/components/ui'
 import { pairLabel } from '@/lib/domain/format'
-import { copyText } from '@/lib/domain/signups'
+import { copyText, dayLabel } from '@/lib/domain/signups'
 import { leaders, type StandingRow } from '@/lib/domain/standings'
 import { orNotFound } from '@/lib/server/pages'
 import { signupDetail, type SignupSession } from '@/lib/server/signups'
 import { getCtx, getT, requireViewer, siteUrl, trackView } from '@/lib/server/web'
-import { SignupActions, signupHeading } from '../SignupActions'
+import { PhaseLabel, SignupActions } from '../SignupActions'
 import { EditSignup } from '../SignupForm'
 
 const TABS = ['list', 'sessions', 'standings'] as const
@@ -55,13 +58,19 @@ export default async function SignupPage({
     rows.map((row) => `${names[row.playerId] ?? '?'} ${row.wins}–${row.losses}`).join(' · ')
 
   // A list can pass 20 players: the place has its own column, so names line up past 9, and
-  // rows have the same height as other lists, so each player stands apart.
-  const entries = (list: { playerId: string; name: string }[], testId: string) => (
+  // rows have the same height as other lists, so each player stands apart. The list goes on with
+  // a row for each spot still open, so the players can see at a glance how many can still join.
+  const place = (n: number) => <span className="w-6 shrink-0 text-right text-sm text-slate-400 tabular-nums">{n}</span>
+  const entries = (list: { playerId: string; name: string }[], testId: string, openSpots = 0) => (
     <ol className={ui.list} data-testid={testId}>
       {list.map((entry, index) => (
         <li key={entry.playerId} className={ui.row}>
-          <span className="w-6 shrink-0 text-right text-slate-500 tabular-nums">{index + 1}</span>
-          <span className="min-w-0 flex-1" data-testid="signup-name">
+          {place(index + 1)}
+          <Avatar name={entry.name} />
+          <span
+            className={cx('min-w-0 flex-1', entry.playerId === me.playerId && 'font-semibold text-emerald-700')}
+            data-testid="signup-name"
+          >
             {entry.name}
           </span>
           {me.isAdmin && (
@@ -76,6 +85,13 @@ export default async function SignupPage({
           )}
         </li>
       ))}
+      {Array.from({ length: openSpots }, (_, index) => (
+        <li key={`open-${index}`} className={ui.row} data-testid="open-spot">
+          {place(list.length + index + 1)}
+          <span aria-hidden className="size-8 shrink-0 rounded-full border-2 border-dashed border-slate-200" />
+          <span className="flex-1 text-slate-400">{t('signup.openSpot')}</span>
+        </li>
+      ))}
     </ol>
   )
 
@@ -83,8 +99,11 @@ export default async function SignupPage({
     <>
       <CopyButton text={text} label={t('signup.copy')} className={cx(hasTabs ? 'mt-4' : 'mt-2', 'w-full')} />
 
-      <h2 className={ui.h2}>{t('signup.count', { count: signup.list.length, spots: signup.spots })}</h2>
-      {signup.list.length === 0 ? <p className={ui.card}>{t('signup.listEmpty')}</p> : entries(signup.list, 'signup-list')}
+      <div className="mt-6 mb-2 flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{t('signup.count', { count: signup.list.length, spots: signup.spots })}</h2>
+        <SpotsBar filled={signup.list.length} spots={signup.spots} className="w-28" />
+      </div>
+      {entries(signup.list, 'signup-list', Math.max(0, signup.spots - signup.list.length))}
       {signup.waiting.length > 0 && (
         <>
           <h2 className={ui.h2}>{t('signup.waitingTitle')}</h2>
@@ -108,7 +127,8 @@ export default async function SignupPage({
                     </option>
                   ))}
                 </select>
-                <SubmitButton kind="secondary" className="shrink-0">
+                <SubmitButton kind="secondary" className="shrink-0 gap-1.5">
+                  <UserPlus aria-hidden className="size-5" />
                   {t('signup.add')}
                 </SubmitButton>
               </div>
@@ -129,7 +149,8 @@ export default async function SignupPage({
           <ActionForm action={copyToNextWeekAction}>
             <input type="hidden" name="clubId" value={clubId} />
             <input type="hidden" name="signupId" value={signup.id} />
-            <SubmitButton kind="secondary" className="w-full">
+            <SubmitButton kind="secondary" className="w-full gap-2">
+              <CalendarPlus aria-hidden className="size-5" />
               {t('signup.copyNextWeek')}
             </SubmitButton>
           </ActionForm>
@@ -186,9 +207,7 @@ export default async function SignupPage({
                     top.length > 0 && <p className="mt-1 text-sm">{t('signup.sessionTop', { list: record(top) })}</p>
                   )}
                 </div>
-                <span aria-hidden className="text-xl text-slate-400">
-                  ›
-                </span>
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-slate-300" />
               </Link>
             </li>
           )
@@ -241,9 +260,7 @@ export default async function SignupPage({
                   {s.title}
                   {line && <> · {line}</>}
                 </span>
-                <span aria-hidden className="text-xl text-slate-400">
-                  ›
-                </span>
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-slate-300" />
               </Link>
             </li>
           )
@@ -254,11 +271,28 @@ export default async function SignupPage({
 
   return (
     <main className={ui.page}>
-      <h1 className="mb-1 text-xl font-semibold">{signupHeading(signup, t, false)}</h1>
-      {signup.venue && <p className="mb-1">{signup.venue}</p>}
-      <p className={ui.muted}>
-        {t('signup.closes', { time: signup.deadline })} · {t(`signup.phase.${signup.phase}`)}
-      </p>
+      <div className="flex items-start gap-4">
+        <DateTile date={signup.date} t={t} large />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <h1 className="text-xl font-bold">
+              <span className="sr-only">{dayLabel(signup.date, t)} </span>
+              <span className="flex items-center gap-1.5">
+                <Clock aria-hidden className="size-5 text-slate-400" />
+                {signup.start}–{signup.end}
+              </span>
+            </h1>
+            <PhaseLabel phase={signup.phase} t={t} />
+          </div>
+          {signup.venue && (
+            <p className="mt-1 flex items-center gap-1.5">
+              <MapPin aria-hidden className="size-4 shrink-0 text-slate-400" />
+              <span className="min-w-0 break-words">{signup.venue}</span>
+            </p>
+          )}
+          <p className={cx(ui.muted, 'mt-1')}>{t('signup.closes', { time: signup.deadline })}</p>
+        </div>
+      </div>
 
       <SignupActions
         signup={signup}
@@ -276,9 +310,26 @@ export default async function SignupPage({
           chosen={chosen}
           fallback={fallback}
           items={[
-            { key: 'list', label: t('signup.tabList'), count: `${signup.list.length}/${signup.spots}`, panel: listTab },
-            { key: 'sessions', label: t('signup.tabSessions'), count: String(sessions.length), panel: sessionsTab },
-            { key: 'standings', label: t('signup.tabStandings'), panel: standingsTab },
+            {
+              key: 'list',
+              label: t('signup.tabList'),
+              icon: <ListOrdered aria-hidden className="size-4" />,
+              count: `${signup.list.length}/${signup.spots}`,
+              panel: listTab,
+            },
+            {
+              key: 'sessions',
+              label: t('signup.tabSessions'),
+              icon: <Swords aria-hidden className="size-4" />,
+              count: String(sessions.length),
+              panel: sessionsTab,
+            },
+            {
+              key: 'standings',
+              label: t('signup.tabStandings'),
+              icon: <Trophy aria-hidden className="size-4" />,
+              panel: standingsTab,
+            },
           ]}
         />
       ) : (

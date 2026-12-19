@@ -144,6 +144,12 @@ Then('the waiting list is {string}', async ({ world }, list: string) => {
   await expect(world.page.getByTestId('signup-waiting').getByTestId('signup-name')).toHaveText(names(list))
 })
 
+Then('the sign-up list shows {int} open spots', async ({ world }, count: number) => {
+  const spots = world.page.getByTestId('signup-list').getByTestId('open-spot')
+  await expect(spots).toHaveCount(count)
+  for (const text of await spots.allTextContents()) expect(text).toContain('Open spot')
+})
+
 Then('there is no waiting list', async ({ world }) => {
   await expect(world.page.getByTestId('signup-waiting')).toHaveCount(0)
 })

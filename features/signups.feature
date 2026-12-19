@@ -22,7 +22,7 @@ Feature: Sign-ups
     When I click "Save"
     Then I see "City Hall"
     And I see "Sign-up closes"
-    And I see "Nobody has signed up yet."
+    And the sign-up list shows 8 open spots
     When I open the sign-ups page of club "Wed"
     And I click "New Sign-up"
     Then the "Start time" field is "12:00"
@@ -52,7 +52,8 @@ Feature: Sign-ups
     And I am logged in as "Amy"
     When I open the home page of club "Wed"
     Then I see "City Hall"
-    And I see "Signed up 4/5 · Sign-up closes 17:00"
+    And I see "Signed up 4/5"
+    And I see "Sign-up closes 17:00"
     When I click "Sign Up"
     Then I see "You're signed up"
     Given the players "Li" signed up for "Thu"
@@ -150,7 +151,18 @@ Feature: Sign-ups
     When I open the sign-up "Thu"
     And I click "Copy to Next Week"
     Then I see the date in 8 days
-    And I see "Nobody has signed up yet."
+    And the sign-up list shows 5 open spots
+
+  Scenario: The list goes on with a row for each spot still open
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Amy, Wang" signed up for "Thu"
+    And I am logged in as "Jack"
+    When I open the sign-up "Thu"
+    Then the sign-up list is "Amy, Wang"
+    And the sign-up list shows 3 open spots
+    Given the players "Zhe, Tony, Li" signed up for "Thu"
+    When I open the sign-up "Thu"
+    Then the sign-up list shows 0 open spots
 
   Scenario: An admin deletes a sign-up after confirming
     Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots

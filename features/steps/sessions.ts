@@ -413,17 +413,39 @@ Then(
       rows.filter((r) => r.status !== 'finished').map((r) => r.match_number),
     )
     const total = 9
+    const card = world.page.getByTestId('session-card')
+    if (next.kind === 'playing') {
+      await expect(card).toContainText("You're playing now")
+      await expect(card).toContainText(`Match ${next.matchNumber}/${total}`)
+      return
+    }
     const text =
-      next.kind === 'playing'
-        ? `You're playing now · Match ${next.matchNumber}/${total}`
-        : next.kind === 'next'
-          ? `You're up next · Match ${next.matchNumber}/${total}`
-          : next.kind === 'later'
-            ? `You play in ${next.matchesAway} matches · Match ${next.matchNumber}/${total}`
-            : 'No more matches for you in this session'
-    await expect(world.page.getByTestId('session-card')).toContainText(text)
+      next.kind === 'next'
+        ? `You're up next · Match ${next.matchNumber}/${total}`
+        : next.kind === 'later'
+          ? `You play in ${next.matchesAway} matches · Match ${next.matchNumber}/${total}`
+          : 'No more matches for you in this session'
+    await expect(card).toContainText(text)
   },
 )
+
+Then('the Home card says {string}', async ({ world }, text: string) => {
+  await expect(world.page.getByTestId('session-card').first()).toContainText(text)
+})
+
+Then('the Home card shows the pairs of the current match of session {string}', async ({ world }, title: string) => {
+  const match = currentMatch(world, title)!
+  const players = all<{ player_id: string; side: string }>(
+    world.ctx().db,
+    'SELECT player_id, side FROM match_players WHERE match_id = ? ORDER BY side',
+    match.id,
+  )
+  const card = world.page.getByTestId('session-card').first()
+  for (const { player_id } of players) {
+    const name = get<{ display_name: string }>(world.ctx().db, 'SELECT display_name FROM players WHERE id = ?', player_id)!
+    await expect(card).toContainText(name.display_name)
+  }
+})
 
 // ---------- My Matches and My History ----------
 
@@ -441,7 +463,7 @@ Then(
     ).length
     const items = world.page.getByTestId('match-item')
     await expect(items).toHaveCount(expected)
-    for (const text of await items.allTextContents()) expect(text).toMatch(/Status: (Upcoming|Current)/)
+    for (const text of await items.allTextContents()) expect(text).toMatch(/Match \d+\/\d+(Upcoming|Current|Moved to later)/)
   },
 )
 

@@ -234,6 +234,11 @@ export const test = base.extend<{ world: World }>({
 export const { Given, When, Then } = createBdd(test)
 
 // A button or link with exactly this name.
+// Me, in the tab bar once the user is in a club and at the top before: shown only when logged in.
+export function meLink(page: Page): Locator {
+  return page.getByRole('link', { name: /^(Me|我的)$/ })
+}
+
 export function clickable(page: Page, name: string): Locator {
   return page
     .getByRole('button', { name, exact: true })
