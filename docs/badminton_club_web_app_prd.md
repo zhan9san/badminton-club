@@ -499,8 +499,8 @@ shows the new name and date.
 3. The app lists only upcoming and current matches with that player. Finished
    matches appear in `My History`. Matches of a session up next (Section
    10.13) are listed as upcoming, after those of the session being played.
-4. Each match shows date, session name, match number, teammate and opposing
-   pair.
+4. Matches are grouped under their session's name and date. Each match shows
+   its match number, the user's pair and the opposing pair.
 
 ### 10.8 View My History
 
@@ -685,9 +685,60 @@ Every screen is designed for a phone first, from 360 pixels wide, and also
 works in a desktop browser. Scores are picked on scroll wheels, so entering a
 score never opens the keyboard; on a computer the arrow keys also move them.
 
-The top bar shows the current club, which the user taps to switch clubs, and a
-menu with `Language`, `Account` and `Sign out`; the platform owner's menu
-also has `Platform`. The app remembers the last club used.
+The top bar shows the app's logo, a shuttlecock, and the current club, which
+the user taps to switch clubs. The app remembers the last club used.
+
+Inside a club, a tab bar at the bottom of every screen leads to the main
+screens:
+
+| Tab | Chinese | Opens |
+| --- | --- | --- |
+| `Home` | `首页` | Club Home (Section 11.4) |
+| `Matches` | `比赛` | My Matches (Section 11.5) |
+| `Sign-ups` | `报名` | Sign-ups (Section 11.15) |
+| `Sessions` | `活动` | Sessions (Section 11.7) |
+| `Me` | `我的` | Me (Section 11.18) |
+
+The tab of the screen being shown is highlighted. A screen inside a section
+keeps its tab, wherever it was opened from: a session keeps `Sessions`, also
+when opened from Home or a sign-up; a sign-up keeps `Sign-ups`; and My History,
+Members, Club Settings, Account and Platform keep `Me`. Before
+the user is in any club there is no tab bar; the top bar shows `Me` at the
+right instead, which opens Me without the club's items.
+
+Every screen follows the same look:
+
+- **Icons**: each tab, button and list row that leads somewhere has a simple
+  line icon next to its words. Icons are part of the site and text uses the
+  phone's own font: nothing is loaded from another server, since other
+  servers are often slow or blocked in mainland China (Section 20).
+- **Players**: wherever a player is listed in a sign-up or a match, the name
+  has a coloured circle with its first letter. A name always gets the same
+  colour.
+- **The user**: in match lists the user's own name is green.
+- **Matches**: a match shown on its own is two pairs facing each other with
+  `VS` between them. The match being played is outlined or tinted green and
+  marked `Current`; Home's card for a session being played is marked `Live`.
+- **Results**: in a list of matches, the winning pair and its score are bold
+  and the losing pair is grey.
+- **States**: states such as `Open`, `Active`, `Current` and `Upcoming` are
+  small coloured labels.
+- **Empty pages**: a list with nothing in it shows a large icon, a title and
+  one line of help:
+  - My Matches: `No matches yet.`, then
+    `An admin will add you to a session.`
+  - My History: `No finished matches yet.`, then
+    `Your results appear here after each match.`
+  - Sessions: `No sessions yet.`, then for administrators
+    `Start one when players arrive at the court.` and for members
+    `Sessions appear here once an admin starts one.`
+  - Sign-ups: `No sign-ups yet.`, then for administrators
+    `Open one so members can sign up.` and for members
+    `Sign-ups appear here once an admin opens one.`
+
+Pictures of each club screen's design are kept in
+[issue #21], not in the repository. They show the look; where a picture
+and the text differ, the text decides.
 
 ### 11.1 Login
 
@@ -739,51 +790,82 @@ Enter another name, e.g. "Kevin W".
 
 ### 11.4 Club Home
 
-- `My Matches`
-- `My History`
-- `Sign-ups`
-- `Sessions`
-- `Members` (administrator only)
-- `Club Settings`
+Pictures: Home for a member and an administrator, in [issue #21].
 
-Home shows a card for each sign-up that has not ended, up to 3, nearest
-first:
+Home greets the user and shows what is being played now and the sign-ups
+coming up. The other screens are reached from the tab bar.
 
 ```text
-Wed 2026-12-23 · 19:00–21:00 · City Sports Hall
-Signed up 6/8 · Sign-up closes 17:00
-You're signed up            [ Cancel My Sign-Up ]
+Sat 2026-12-19
+Hi, Amy
+
+● Live                            Wednesday Badminton
+You're playing now
+Match 4/9
+(K) Kevin                                Jack (J)
+(A) Amy                VS                Tony (T)
+▬▬▬▬▬▬▬▬▬▬▬▬▬▬────────────────────────────────────
+3/9 matches played                   Open session ›
+
+Sign-ups
+[ Wed ]  19:00–21:00                         Open
+[ 23  ]  City Sports Hall
+[ Dec ]  Sign-up closes 17:00
+(J)(A)(K)(T)(W)(Z)                  Signed up 6/8
+■■■■■■□□
+You're signed up              [ Cancel My Sign-Up ]
 ```
+
+While a session is active, Home shows its card at the top, in the app's green:
+
+- `Live`, the session's name, the match being played in large type
+  (`Match 4/9`) with its two pairs, and a bar with how many matches have been
+  played.
+- Above the match number: `You're playing now` for the players in that match,
+  and `Now playing` for everyone else.
+- Players in the session who are not in that match also see their own place
+  under the pairs, highlighted: `You're up next · Match 5/9`,
+  `You play in 2 matches · Match 7/9` or
+  `No more matches for you in this session`.
+- Administrators see `Enter score`, which opens score entry. For members the
+  whole card opens the session read-only, with `Open session` at its foot.
+- Players in the session up next with no match left in the one being played
+  see a smaller card below it: `You're in the next session · Match 2/9`,
+  their first match in it.
+
+Home shows a card for each sign-up that has not ended, up to 3, nearest
+first, under `Sign-ups`. Each card has a date tile (Section 14), the time, the
+venue, when sign-up closes and the sign-up's state, then the circles of the
+players signed up, `Signed up 6/8` and a bar with one segment for each spot,
+filled for each player signed up. A sign-up with a waiting list adds
+`Waiting: 2`.
 
 The last line is `[ Sign Up ]`, `[ Join Waiting List ]`,
 `You're #2 on the waiting list [ Cancel My Sign-Up ]` or `Sign-up closed`,
 depending on the member and the sign-up. On the sign-up's date, administrators
 also see `Start Session`, or `Open Session` while its session is active.
 
-While a session is active, Home also shows a card at the top:
-
-- Administrators: `Now playing: Wednesday Badminton · Match 4/9`, which opens
-  score entry.
-- Players in the session: their next match, for example
-  `You're up next · Match 5/9` or `You play in 2 matches`.
-- Other members: `Now playing: Wednesday Badminton · Match 4/9`, which opens
-  the session read-only.
-- Players in the session up next with no match left in the one being
-  played: `You're in the next session · Match 2/9`, their first match in it.
-
-Administrators also see `2 join requests` when requests are pending.
+Administrators also see `2 join requests` (`1 join request` for one) when
+requests are pending, in an amber row that opens Members.
 
 ### 11.5 My Matches
 
-For each match:
+Picture: My Matches, in [issue #21].
 
 ```text
-Wednesday Badminton · 2026-10-08 · Match 3/9
-Jack + Amy
-vs
-Kevin + Tony
-Status: Upcoming / Current
+Wednesday Badminton · 2026-10-08
+
+Match 3/9                                ● Current
+(J) Jack                VS              Kevin (K)
+(A) Amy                                  Tony (T)
+
+Match 5/9                                 Upcoming
+(J) Jack                VS               Wang (W)
+(A) Amy                                   Zhe (Z)
 ```
+
+Matches are grouped under their session's name and date. The user's pair is
+on the left. The current match is outlined in green.
 
 ### 11.6 My History
 
@@ -805,6 +887,8 @@ Result: Win
 ```
 
 ### 11.7 Sessions
+
+Picture: no sessions yet, in [issue #21].
 
 - Active, up next and completed sessions of the club, newest first, 20 per
   page
@@ -836,21 +920,27 @@ Match 2: ...
 
 ### 11.10 Session Detail
 
-The page has two tabs, `Matches` and `Standings`. The header above them stays
-on both:
+Picture: Session Detail for a member, in [issue #21].
+
+The page has two tabs, `Matches` and `Standings`, shown as a two-part switch
+with an icon on each. The header above them stays on both:
 
 ```text
+● Active
 Wednesday Badminton
-2026-12-23 · 6 players · 1 court · doubles · 9 matches
+[ 2026-12-23 ] [ 6 players ] [ 1 court · doubles ] [ 9 matches ]
 Ends automatically at 2026-12-24 07:15.
 From sign-up: Wed 2026-12-23 · 19:00–21:00 · City Sports Hall
 Edit name and date
 [ Clone Session ]
 
-  Matches 3/9  |  Standings
+[ Matches 3/9  |  Standings ]
 ```
 
-`Matches`:
+The label above the name is the session's state, as on Sessions: `Active`,
+`Up next` or `Completed`. The session's facts are small rounded labels.
+
+`Matches`, as an administrator sees it:
 
 ```text
 Current: Match 4/9
@@ -866,13 +956,26 @@ Current: Match 4/9
 [ End Session ]
 
 All matches
-1  Jack + Amy    21 : 18   Kevin + Tony   Edit
-2  Wang + Kevin  21 : 16   Jack + Tony    Edit
-3  Amy + Tony    18 : 21   Wang + Jack    Edit
-4  Kevin + Wang  Current   Amy + Jack
-5  Jack + Tony      vs     Wang + Amy
+(1)  Jack + Amy    21 : 18   Kevin + Tony   Edit
+(2)  Wang + Kevin  21 : 16   Jack + Tony    Edit
+(3)  Amy + Tony    18 : 21   Wang + Jack    Edit
+(4)  Kevin + Wang  Current   Amy + Jack
+(5)  Jack + Tony      vs     Wang + Amy
 ...
 ```
+
+Members see the current match instead of the wheels, outlined in green:
+
+```text
+Current: Match 4/9
+(K) Kevin               VS               Amy (A)
+(W) Wang                                Jack (J)
+```
+
+In `All matches`, each match number is in a small circle, filled green for
+the current match, whose row is tinted green. A finished match shows the
+winning pair and its score in bold and the losing pair in grey. The viewer's
+own name is green.
 
 `Standings`:
 
@@ -1005,41 +1108,62 @@ Sunday Smash          Admins: Amy    Members: 6
 
 ### 11.16 Sign-up
 
+Picture: a sign-up with open spots, in [issue #21].
+
 Before a session has started from the sign-up, the page has no tabs:
 
 ```text
-Wed 2026-12-23 · 19:00–21:00
-City Sports Hall
-Sign-up closes 17:00 · Open
-[ Join Waiting List ]
+[ Wed ]  Wed 2026-12-23                      Open
+[ 23  ]  19:00–21:00
+[ Dec ]  City Sports Hall
+Sign-up closes 2026-12-23 17:00
+[ Sign Up ]
 [ Copy for WeChat ]
 
-Signed up 8/8
- 1  Jack
- 2  Amy
- 3  Kevin
+Signed up 5/8                            ■■■■■□□□
+ 1  (J) Jack
+ 2  (A) Amy
+ 3  (K) Kevin
+ 4  (T) Tony
+ 5  (W) Wang
+ 6  ( ) Open spot
+ 7  ( ) Open spot
+ 8  ( ) Open spot
+```
+
+When the list is full there are no `Open spot` rows, the button is
+`[ Join Waiting List ]`, and the waiting list follows:
+
+```text
+Signed up 8/8                            ■■■■■■■■
+ 1  (J) Jack
 ...
+ 8  (Z) Zhe
 Waiting list
- 1  Tony
+ 1  (L) Li
 ```
 
 Each player on the list and the waiting list has a row of their own. The
-place is in a narrow grey column before the name, so names line up past 9.
-Rows have the same height and the same light dividing line as the app's
-other lists, so each player stands apart without shading or heavy lines.
-`Copy for WeChat` still writes the list as `1. Jack`.
+place is in a narrow grey column, so names line up past 9, then the player's
+circle and name. Rows have the same height and the same light dividing line
+as the app's other lists, so each player stands apart without shading or
+heavy lines. While spots are free, the list ends with an `Open spot` row for
+each, with an empty dashed circle, so free places show at a glance; a list
+nobody has signed up for is all open spots. `Copy for WeChat` still writes
+the list as `1. Jack` and leaves out open spots.
 
 Once a session has started from it (Section 10.11), the page has three tabs,
 `List`, `Sessions` and `Standings`, under a header that stays on all of
 them:
 
 ```text
-Wed 2026-12-23 · 19:00–21:00
-City Sports Hall
-Sign-up closes 17:00 · In progress
+[ Wed ]  Wed 2026-12-23               In progress
+[ 23  ]  19:00–21:00
+[ Dec ]  City Sports Hall
+Sign-up closes 2026-12-23 17:00
 You're signed up
 
-  List 8/8  |  Sessions 2  |  Standings
+[ List 8/8  |  Sessions 2  |  Standings ]
 ```
 
 `List` has `Copy for WeChat`, the list and the waiting list.
@@ -1156,6 +1280,39 @@ Page log                  Showing: everyone
   Tapping an email shows only that account's views; tapping a club shows only
   that club's. `Show all` clears the filter.
 
+### 11.18 Me
+
+Picture: Me, in [issue #21].
+
+Opened from the `Me` tab. It holds what used to be in the top bar's menu and
+in Home's list of links.
+
+```text
+(A)  Amy
+     Member · Wednesday Badminton
+
+Wednesday Badminton
+  My History                               ›
+  Members                                  ›
+  Club Settings                            ›
+
+Account
+  Account                                  ›
+  Language                    中文 | English
+  Platform                                 ›
+
+  Sign out
+```
+
+- The header shows the user's circle, their player name in the current club,
+  and `Member` or `Administrator` of that club.
+- `Members` is for administrators and `Platform` for the platform owner.
+- `Language` switches at once and is saved to the account, as on Account.
+- Each row has an icon in a small tinted square. `Sign out` is red, in a
+  group of its own.
+- Before the user is in any club, Me shows only the email address, `Account`,
+  `Language`, `Platform` for the platform owner, and `Sign out`.
+
 ## 12. Schedule Requirements
 
 The schedule is generated before it is confirmed.
@@ -1260,12 +1417,18 @@ A sign-up with sessions also ranks everyone who played in them, on its
   Chinese.
 - Simplified Chinese is the default. Every first visit shows Chinese,
   whatever the browser's language.
-- The user can switch language at any time from the login screen or the menu.
-  The choice is saved to the account and used for that account's emails.
+- The user can switch language at any time from the login screen, Me or
+  Account. The choice is saved to the account and used for that account's
+  emails.
 - Player names, club names and session titles are shown exactly as entered and
   are never translated.
 - Dates are shown as `YYYY-MM-DD` in both languages. Sign-ups also show the
   day of the week, such as `Wed 2026-12-23` or `周三 2026-12-23`.
+- A sign-up's card and page also show a date tile: the day of the week, the
+  day of the month in large type, and the month, such as `Wed` `23` `Dec` or
+  `周三` `23` `12月`.
+- Counts use the right singular or plural in English, such as
+  `1 join request` and `2 join requests`.
 
 ## 15. Time
 
@@ -1703,8 +1866,9 @@ catches pull requests that pass alone but break together.
   `Confirm and Start`.
 - [ ] An active session shows when it will end automatically, in the club's
   time zone.
-- [ ] While a session is active, Home shows the current match to
-  administrators and other members, and the next match to its players.
+- [ ] While a session is active, Home shows the current match with its two
+  pairs and how many matches have been played; players in the session also
+  see their own next match.
 
 ### 23.9 Sign-ups
 
@@ -1815,6 +1979,31 @@ catches pull requests that pass alone but break together.
 - [ ] The login screen and `Account` tell users which pages they open is
   recorded, in English and Chinese.
 
+### 23.14 Look and Navigation
+
+- [ ] Inside a club, every screen has a tab bar with `Home`, `Matches`,
+  `Sign-ups`, `Sessions` and `Me`, and the tab of the screen being shown is
+  highlighted.
+- [ ] The top bar shows the logo and the current club, which switches clubs;
+  it has no menu.
+- [ ] Me has My History, Club Settings, Account, Language and Sign out;
+  administrators also see Members, and the platform owner Platform.
+- [ ] Before the user is in any club there is no tab bar, and Me is opened
+  from the top bar.
+- [ ] Every player in a sign-up list or a match card has a circle with the
+  first letter of their name, in the same colour for the same name on every
+  screen.
+- [ ] A sign-up's list shows an `Open spot` row for each free place;
+  `Copy for WeChat` leaves them out.
+- [ ] In match lists the winning pair is bold, the losing pair grey, and the
+  viewer's own name green.
+- [ ] My Matches groups matches under their session, with the user's pair on
+  the left.
+- [ ] Empty My Matches, My History, Sessions and Sign-ups show an icon, a
+  title and one line of help.
+- [ ] Tabs, buttons and list rows that lead somewhere have icons, and the
+  browser loads no icon, font or picture from another server.
+
 ## 24. Future Enhancements (Out of Scope)
 
 - Nine or more players
@@ -1829,9 +2018,12 @@ catches pull requests that pass alone but break together.
 - All-time leaderboards and rankings
 - Notification emails, such as an approved join request or a new session
 - Adding the app to the phone's home screen
+- Dark mode
 - A public club directory
 - Deleting accounts and clubs within the app
 - Copying backups off the server
 - Fee splitting
 - Club administrators seeing their own club's usage
 - Exporting usage data
+
+[issue #21]: https://github.com/zhan9san/badminton-club/issues/21

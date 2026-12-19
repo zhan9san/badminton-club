@@ -1,4 +1,6 @@
+import { CalendarPlus, ChevronRight, CirclePlus } from 'lucide-react'
 import Link from 'next/link'
+import { EmptyState } from '@/components/EmptyState'
 import { SessionBadge } from '@/components/SessionBadge'
 import { cx, ui } from '@/components/ui'
 import { orNotFound } from '@/lib/server/pages'
@@ -25,28 +27,36 @@ export default async function SessionsPage({
 
   return (
     <main className={ui.page}>
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t('sessions.title')}</h1>
+      <div className={ui.titleRow}>
+        <h1 className={ui.title}>{t('sessions.title')}</h1>
         {me.role === 'admin' && (
-          <Link href={`${base}/new`} className={cx(ui.button, ui.primary)}>
+          <Link href={`${base}/new`} className={cx(ui.button, ui.primary, 'gap-1.5 px-3')}>
+            <CirclePlus aria-hidden className="size-5" />
             {t('sessions.new')}
           </Link>
         )}
       </div>
       {data.sessions.length === 0 ? (
-        <p className={ui.card}>{t('sessions.empty')}</p>
+        <EmptyState
+          icon={CalendarPlus}
+          title={t('sessions.empty')}
+          help={t(me.role === 'admin' ? 'sessions.emptyAdmin' : 'sessions.emptyMember')}
+        />
       ) : (
         <ul className={ui.list}>
           {data.sessions.map((s) => (
             <li key={s.id}>
-              <Link href={`${base}/${s.id}`} className="block px-4 py-3" data-testid="session-item">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium">{s.title}</span>
-                  <SessionBadge status={s.status} t={t} />
-                </div>
-                <p className="mt-1 text-sm text-slate-500">
-                  {s.date} · {t('sessions.progress', { finished: s.finished, total: s.matchCount })}
-                </p>
+              <Link href={`${base}/${s.id}`} className="flex items-center gap-3 px-4 py-3" data-testid="session-item">
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{s.title}</span>
+                    <SessionBadge status={s.status} t={t} />
+                  </span>
+                  <span className="mt-1 block text-sm text-slate-500">
+                    {s.date} · {t('sessions.progress', { finished: s.finished, total: s.matchCount })}
+                  </span>
+                </span>
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-slate-300" />
               </Link>
             </li>
           ))}

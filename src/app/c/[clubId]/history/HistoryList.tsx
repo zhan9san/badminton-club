@@ -33,7 +33,6 @@ export function HistoryList({ clubId, first }: { clubId: string; first: Page }) 
             myPlayerId={first.myPlayerId}
             clubId={clubId}
             t={t}
-            finished
           />
         ))}
       </ul>

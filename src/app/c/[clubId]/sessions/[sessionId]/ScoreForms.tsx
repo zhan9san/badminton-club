@@ -1,10 +1,11 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { correctResultAction, playLaterAction, saveResultAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { useT } from '@/components/I18nProvider'
 import { ScoreWheel } from '@/components/ScoreWheel'
+import type { PlayerName } from '@/components/Versus'
 import { cx, ui } from '@/components/ui'
 
 // Both wheels start here: a usual result needs only the losing pair's wheel moved, and
@@ -137,12 +138,15 @@ function CurrentScoreForm({
 
 export interface MatchLineProps {
   number: number
-  labelA: string
-  labelB: string
+  a: PlayerName[]
+  b: PlayerName[]
+  /** The viewer's own player, whose name stands out. */
+  meId: string
   status: 'pending' | 'current' | 'finished'
   later: boolean
   scoreA: number | null
   scoreB: number | null
+  winner: 'A' | 'B' | null
   /** Set for administrators: the finished match they can correct. */
   correct: ScoreTarget | null
   /** Leaves room for Edit on every line, for administrators. */
@@ -150,37 +154,66 @@ export interface MatchLineProps {
 }
 
 // One line of the schedule: number, pairs, and the score, Current, Moved to later or vs.
+// A finished match shows the winning pair and its score in bold and the losing pair in grey.
 // Administrators correct a finished match with Edit, which opens the wheels under the line.
-export function MatchLine({ number, labelA, labelB, status, later, scoreA, scoreB, correct, editColumn }: MatchLineProps) {
+export function MatchLine({ number, a, b, meId, status, later, scoreA, scoreB, winner, correct, editColumn }: MatchLineProps) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
   const current = status === 'current'
-  const middle =
-    status === 'finished' ? (
-      <span className="font-semibold whitespace-nowrap tabular-nums">
-        {scoreA} : {scoreB}
-      </span>
-    ) : current || later ? (
-      <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-xs leading-tight text-emerald-800">
-        {t(current ? 'status.current' : 'status.later')}
-      </span>
-    ) : (
-      <span className="text-slate-400">{t('common.vs')}</span>
-    )
+  const finished = status === 'finished'
+  const pair = (team: PlayerName[], side: 'A' | 'B') => (
+    <span
+      className={cx(
+        'break-words',
+        finished && (winner === side ? 'font-semibold text-slate-900' : 'text-slate-500'),
+        side === 'A' && 'text-right',
+      )}
+    >
+      {team.map((player, index) => (
+        <Fragment key={player.id}>
+          {index > 0 && ' + '}
+          <span className={player.id === meId ? 'font-semibold text-emerald-700' : undefined}>{player.name}</span>
+        </Fragment>
+      ))}
+    </span>
+  )
+  const middle = finished ? (
+    <span className="whitespace-nowrap tabular-nums">
+      <span className={winner === 'A' ? 'font-bold text-slate-900' : 'text-slate-400'}>{scoreA}</span>
+      <span className="text-slate-300"> : </span>
+      <span className={winner === 'B' ? 'font-bold text-slate-900' : 'text-slate-400'}>{scoreB}</span>
+    </span>
+  ) : current ? (
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-xs leading-tight font-semibold text-white">
+      <span className="size-1.5 rounded-full bg-lime-300" />
+      {t('status.current')}
+    </span>
+  ) : later ? (
+    <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs leading-tight text-amber-900">
+      {t('status.later')}
+    </span>
+  ) : (
+    <span className="text-xs text-slate-400">{t('common.vs')}</span>
+  )
   return (
-    <li className={cx('px-3 py-2.5', current && 'bg-emerald-50')} data-testid="match-row" data-status={status}>
+    <li className={cx('px-3 py-3', current && 'bg-emerald-50')} data-testid="match-row" data-status={status}>
       <div
         className={cx(
           'grid items-center gap-x-2',
-          editColumn ? 'grid-cols-[1.25rem_1fr_minmax(3.5rem,auto)_1fr_2.25rem]' : 'grid-cols-[1.25rem_1fr_minmax(3.5rem,auto)_1fr]',
+          editColumn ? 'grid-cols-[1.5rem_1fr_minmax(3.5rem,auto)_1fr_2.25rem]' : 'grid-cols-[1.5rem_1fr_minmax(3.5rem,auto)_1fr]',
         )}
       >
-        <span className={cx('text-sm tabular-nums', current ? 'font-semibold text-emerald-700' : 'text-slate-500')}>
+        <span
+          className={cx(
+            'inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
+            current ? 'bg-emerald-600 text-white' : finished ? 'bg-slate-100 text-slate-500' : 'border border-slate-200 text-slate-400',
+          )}
+        >
           {number}
         </span>
-        <span className={cx('text-right break-words', current && 'font-medium')}>{labelA}</span>
+        {pair(a, 'A')}
         <span className="text-center">{middle}</span>
-        <span className={cx('break-words', current && 'font-medium')}>{labelB}</span>
+        {pair(b, 'B')}
         {editColumn && (
           <span className="text-right">
             {correct && !open && (

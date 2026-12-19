@@ -1,8 +1,11 @@
+import { CalendarDays, Clock, ClipboardList, ListOrdered, Swords, Trophy, Users } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { deleteSessionAction, endSessionAction, regenerateWaitingSessionAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
+import { SessionBadge } from '@/components/SessionBadge'
 import { StandingsTable } from '@/components/StandingsTable'
+import { Versus } from '@/components/Versus'
 import { chosenTab } from '@/components/chosenTab'
 import { Tabs } from '@/components/Tabs'
 import { cx, ui } from '@/components/ui'
@@ -43,6 +46,8 @@ export default async function SessionPage({
   // Set when the previous session's last score or End Session started this one.
   const previous = active ? completedTitle(ctx, viewer.accountId, clubId, after) : null
   const label = (team: string[]) => pairLabel(team, names)
+  const people = (team: string[]) => team.map((id) => ({ id, name: names[id] ?? '?' }))
+  const chip = 'inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600'
   const target = (m: MatchView): ScoreTarget => ({
     id: m.id,
     version: m.version,
@@ -54,13 +59,32 @@ export default async function SessionPage({
 
   return (
     <main className={ui.page}>
-      <h1 className="text-xl font-semibold">{session.title}</h1>
-      <p className={cx(ui.muted, 'mb-1')}>
-        {session.date} · {t('format.summary', { players: session.playerCount, matches: session.matchCount })}
-      </p>
-      {session.endsAt && <p className={cx(ui.muted, 'mb-1')}>{t('session.endsAt', { time: session.endsAt })}</p>}
+      <SessionBadge status={session.status} t={t} />
+      <h1 className="mt-1 text-2xl font-bold">{session.title}</h1>
+      <div className="mt-2 mb-2 flex flex-wrap gap-1.5">
+        <span className={chip}>
+          <CalendarDays aria-hidden className="size-3.5 text-slate-400" />
+          {session.date}
+        </span>
+        <span className={chip}>
+          <Users aria-hidden className="size-3.5 text-slate-400" />
+          {t('format.players', { count: session.playerCount })}
+        </span>
+        <span className={chip}>{t('format.court')}</span>
+        <span className={chip}>
+          <ListOrdered aria-hidden className="size-3.5 text-slate-400" />
+          {t('format.matches', { count: session.matchCount })}
+        </span>
+      </div>
+      {session.endsAt && (
+        <p className={cx(ui.muted, 'mb-1 flex items-center gap-1')}>
+          <Clock aria-hidden className="size-3.5 shrink-0" />
+          {t('session.endsAt', { time: session.endsAt })}
+        </p>
+      )}
       {session.signup && (
-        <p className="mb-1">
+        <p className="mb-1 flex items-center gap-1.5">
+          <ClipboardList aria-hidden className="size-4 shrink-0 text-emerald-700" />
           <Link href={`/c/${session.clubId}/signups/${session.signup.id}`} className={ui.link}>
             {t('session.fromSignup', { signup: signupHeading(session.signup, t) })}
           </Link>
@@ -120,20 +144,24 @@ export default async function SessionPage({
           {
             key: 'matches',
             label: t('session.tabMatches'),
+            icon: <Swords aria-hidden className="size-4" />,
             count: `${finished}/${session.matchCount}`,
             panel: (
               <>
                 {(active || (isAdmin && !waiting)) && (
                   // For administrators this stays after the session ends, so the message of a
                   // save refused because it ended stays on screen.
-                  <section className={active ? cx(ui.card, 'mt-4') : undefined} data-testid="current-match">
+                  <section
+                    className={active ? 'mt-4 rounded-2xl border-2 border-emerald-500 bg-white p-4 shadow-sm' : undefined}
+                    data-testid="current-match"
+                  >
                     {current && (
                       <>
                         <p className="font-semibold">{t('session.current', { n: current.number, total: session.matchCount })}</p>
                         {!isAdmin && (
-                          <p className="mt-1">
-                            {label(current.teamA)} {t('common.vs')} {label(current.teamB)}
-                          </p>
+                          <div className="mt-3">
+                            <Versus a={people(current.teamA)} b={people(current.teamB)} meId={detail.myPlayerId} vs={t('common.vs')} />
+                          </div>
                         )}
                       </>
                     )}
@@ -179,12 +207,14 @@ export default async function SessionPage({
                     <MatchLine
                       key={m.id}
                       number={m.number}
-                      labelA={label(m.teamA)}
-                      labelB={label(m.teamB)}
+                      a={people(m.teamA)}
+                      b={people(m.teamB)}
+                      meId={detail.myPlayerId}
                       status={m.status}
                       later={m.later}
                       scoreA={m.scoreA}
                       scoreB={m.scoreB}
+                      winner={m.winner}
                       correct={isAdmin && m.status === 'finished' ? target(m) : null}
                       editColumn={isAdmin}
                     />
@@ -196,6 +226,7 @@ export default async function SessionPage({
           {
             key: 'standings',
             label: t('session.tabStandings'),
+            icon: <Trophy aria-hidden className="size-4" />,
             panel: (
               <>
                 <h2 className={ui.h2}>

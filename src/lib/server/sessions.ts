@@ -860,6 +860,10 @@ export interface HomeCard {
   title: string
   currentMatchNumber: number
   matchCount: number
+  /** Matches with a saved score. */
+  finished: number
+  /** The pairs of the match being played, as player ids. */
+  current: { teamA: [string, string]; teamB: [string, string] } | null
   mine: MyNext | null
 }
 
@@ -898,11 +902,19 @@ export function clubHome(ctx: Ctx, accountId: string, clubId: string) {
       me.id,
     )
     const current = session.current_match_number ?? 1
+    const pairs = get<{ a1: string; a2: string; b1: string; b2: string }>(
+      ctx.db,
+      `SELECT a1, a2, b1, b2 FROM matches WHERE session_id = ? AND match_number = ? AND status = 'current'`,
+      session.id,
+      current,
+    )
     return {
       sessionId: session.id,
       title: session.title,
       currentMatchNumber: current,
       matchCount: session.match_count,
+      finished: session.match_count - unplayed.length,
+      current: pairs ? { teamA: [pairs.a1, pairs.a2], teamB: [pairs.b1, pairs.b2] } : null,
       mine: inSession ? myNextMatch(playOrder(current, unplayed), mine) : null,
     }
   })
@@ -932,6 +944,8 @@ export function clubHome(ctx: Ctx, accountId: string, clubId: string) {
   return {
     club: { id: club.id, name: club.name, timeZone: club.time_zone },
     me: { id: me.id, name: me.display_name, role: me.role },
+    names: playerNames(ctx, clubId),
+    today: todayIn(club.time_zone, ctx.now),
     cards,
     next,
     pendingRequests: me.role === 'admin' ? pendingRequestCount(ctx, clubId) : 0,

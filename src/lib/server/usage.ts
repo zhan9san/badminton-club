@@ -24,6 +24,7 @@ export const SCREENS = {
   changeEmail: 'usage.screen.changeEmail',
   createClub: 'usage.screen.createClub',
   join: 'usage.screen.join',
+  me: 'usage.screen.me',
 } as const satisfies Record<string, MessageKey>
 
 export type Screen = keyof typeof SCREENS

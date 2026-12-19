@@ -497,6 +497,26 @@ describe('clone and up next', () => {
     expect(code(() => replaceWaitingSession(ctx, club.admin.accountId, made.id, input))).toBe('session.alreadyStarted')
   })
 
+  test("Home's card shows the pairs of the match being played and how many matches are done", () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const first = match(ctx, club.sessionId, 1)
+    saveResult(ctx, club.admin.accountId, { matchId: first.id, scoreA: 21, scoreB: 15, expectedVersion: 0 })
+    const home = clubHome(ctx, club.admin.accountId, club.clubId)
+    const second = get<{ a1: string; a2: string; b1: string; b2: string }>(
+      ctx.db,
+      'SELECT a1, a2, b1, b2 FROM matches WHERE session_id = ? AND match_number = 2',
+      club.sessionId,
+    )!
+    expect(home.cards[0]).toMatchObject({
+      currentMatchNumber: 2,
+      finished: 1,
+      current: { teamA: [second.a1, second.a2], teamB: [second.b1, second.b2] },
+    })
+    expect(home.names[second.a1]).toBeTruthy()
+    expect(home.today).toBe('2026-12-15')
+  })
+
   test('players with no match left in the session being played see their first match up next on Home', () => {
     const ctx = testCtx()
     const club = setup(ctx)

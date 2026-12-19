@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'vitest'
 import { normalizeEmail, isValidEmail } from '@/lib/domain/email'
-import { formatDiff, formatWinRate, fromPlayerView, isValidDate, todayIn } from '@/lib/domain/format'
+import { colorIndex, formatDiff, formatWinRate, fromPlayerView, initialOf, isValidDate, todayIn } from '@/lib/domain/format'
 import { myNextMatch, playOrder } from '@/lib/domain/homeCard'
 import { nameKey, suggestTitle, validateName } from '@/lib/domain/names'
 import { validateScores } from '@/lib/domain/scores'
+import { dateTile } from '@/lib/domain/signups'
 import { combineStandings, computeStandings, leaders, type ScoredMatch } from '@/lib/domain/standings'
+import { tabOf } from '@/lib/domain/tabs'
+import { translator } from '@/lib/i18n/messages'
 
 describe('names', () => {
   test('are trimmed, normalized and compared ignoring case', () => {
@@ -140,5 +143,36 @@ describe('home card', () => {
     expect(order).toEqual([5, 4, 6, 9])
     expect(myNextMatch(order, [4, 9])).toEqual({ kind: 'next', matchNumber: 4 })
     expect(myNextMatch(order, [9])).toEqual({ kind: 'later', matchNumber: 9, matchesAway: 3 })
+  })
+})
+
+describe('look', () => {
+  test("a player's circle has the first letter of their name and always the same colour", () => {
+    expect(initialOf('kevin')).toBe('K')
+    expect(initialOf('  张伟')).toBe('张')
+    expect(initialOf('🏸 Club')).toBe('🏸')
+    expect(colorIndex('Kevin', 8)).toBe(colorIndex(' Kevin ', 8))
+    const colours = new Set(['Amy', 'Ben', 'Kevin', 'Tony', 'Wang', 'Zhe', 'Lily', 'Max'].map((n) => colorIndex(n, 8)))
+    expect(colours.size).toBeGreaterThan(3)
+    for (const c of colours) expect(c).toBeGreaterThanOrEqual(0)
+  })
+
+  test('a date tile shows the day of the week, the day and the month', () => {
+    expect(dateTile('2026-12-23', translator('en'))).toEqual({ weekday: 'Wed', day: '23', month: 'Dec' })
+    expect(dateTile('2027-01-03', translator('zh'))).toEqual({ weekday: '周日', day: '3', month: '1月' })
+  })
+
+  test('each screen keeps the tab of the section it belongs to', () => {
+    const club = 'c1'
+    expect(tabOf('/c/c1', club)).toBe('home')
+    expect(tabOf('/c/c1/matches', club)).toBe('matches')
+    expect(tabOf('/c/c1/sessions/s1', club)).toBe('sessions')
+    expect(tabOf('/c/c1/sessions/new', club)).toBe('sessions')
+    expect(tabOf('/c/c1/signups/x', club)).toBe('signups')
+    for (const path of ['/c/c1/me', '/c/c1/history', '/c/c1/members', '/c/c1/settings', '/account', '/account/email', '/platform/usage', '/me']) {
+      expect(tabOf(path, club)).toBe('me')
+    }
+    expect(tabOf('/clubs/new', club)).toBeNull()
+    expect(tabOf('/c/c10', club)).toBeNull()
   })
 })

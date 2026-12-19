@@ -1,5 +1,5 @@
 import { requestCode } from '../../src/lib/server/auth'
-import { Given, Then, When, clickable, expect, submit } from './world'
+import { Given, Then, When, clickable, expect, meLink, submit } from './world'
 
 async function requestLoginCode(world: import('./world').World, alias: string) {
   const page = world.page
@@ -42,7 +42,7 @@ Given('I am logged in as the platform owner', async ({ world }) => {
 Given('{string} is also logged in on another browser', async ({ world }, alias: string) => {
   const page = await world.otherPage(alias)
   await page.goto('/account')
-  await expect(page.getByLabel('Menu')).toBeVisible()
+  await expect(meLink(page)).toBeVisible()
 })
 
 Then('the other browser of {string} is signed out', async ({ world }, alias: string) => {
@@ -131,13 +131,12 @@ When('I log in as {string} with an emailed code', async ({ world }, alias: strin
   await world.page.context().clearCookies({ name: 'bc_session' })
   await requestLoginCode(world, alias)
   await enterCode(world, world.codeFor(alias))
-  await expect(world.page.getByLabel(/^(Menu|菜单)$/)).toBeVisible()
+  await expect(meLink(world.page)).toBeVisible()
 })
 
 When('I sign out', async ({ world }) => {
   const page = world.page
-  if (!page.url().includes('/c/') && !page.url().includes('/account')) await page.goto('/account')
-  await page.getByLabel('Menu').click()
+  await page.goto('/me')
   await clickable(page, 'Sign out').click()
   await expect(page).toHaveURL(/\/login/)
 })

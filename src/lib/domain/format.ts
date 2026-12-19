@@ -111,3 +111,15 @@ export function allTimeZones(): string[] {
 export function pairLabel(playerIds: string[], names: Record<string, string>): string {
   return playerIds.map((id) => names[id] ?? '?').join(' + ')
 }
+
+// The first letter of a name, shown in the player's circle.
+export function initialOf(name: string): string {
+  return ([...name.trim()][0] ?? '?').toUpperCase()
+}
+
+// Which of `count` colours a name's circle gets: always the same one for the same name.
+export function colorIndex(name: string, count: number): number {
+  let hash = 0
+  for (const char of name.trim()) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
+  return hash % count
+}
