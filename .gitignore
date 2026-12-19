@@ -11,3 +11,5 @@ next-env.d.ts
 .env.local
 /.next-test/
 __pycache__/
+# Mockups and screenshots for UI changes: pictures stay out of git.
+/draft/
