@@ -1015,8 +1015,9 @@ Waiting list
 
 Each player on the list and the waiting list has a row of their own. The
 place is in a narrow grey column before the name, so names line up past 9.
-Rows are divided by a line and every other row is shaded, so a long list is
-easy to follow. `Copy for WeChat` still writes the list as `1. Jack`.
+Rows have the same height and the same light dividing line as the app's
+other lists, so each player stands apart without shading or heavy lines.
+`Copy for WeChat` still writes the list as `1. Jack`.
 
 Once a session has started from it (Section 10.11), the page has three tabs,
 `List`, `Sessions` and `Standings`, under a header that stays on all of
