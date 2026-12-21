@@ -91,17 +91,22 @@ export interface CopySource extends SignupTimes {
   link: string
 }
 
+const COPY_DIVIDER = '🏸'.repeat(6)
+
 // The text "Copy for WeChat" puts on the clipboard, ready to paste into the group chat.
+// A row of shuttlecocks sets the names apart from the details around them.
 export function copyText(s: CopySource, t: Translate): string {
   const lines = [`${s.clubName} · ${dayLabel(s.date, t)} ${s.start}–${s.end}`]
   if (s.venue) lines.push(s.venue)
   lines.push(t('signup.closes', { time: s.deadline }))
+  lines.push(COPY_DIVIDER)
   lines.push(t('signup.copyList', { count: s.list.length, spots: s.spots }))
   s.list.forEach((name, i) => lines.push(`${i + 1}. ${name}`))
   if (s.waiting.length) {
     lines.push(t('signup.copyWaiting'))
     s.waiting.forEach((name, i) => lines.push(`${i + 1}. ${name}`))
   }
+  lines.push(COPY_DIVIDER)
   lines.push(t('signup.copyLink', { link: s.link }))
   return lines.join('\n')
 }
