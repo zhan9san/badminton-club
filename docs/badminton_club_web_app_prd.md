@@ -581,7 +581,8 @@ Rules:
 - `Copy for WeChat` copies the sign-up as text in the user's language, ready
   to paste into the group chat: the club name, the date with the day of the
   week, the time, the venue, the deadline, the numbered list, the waiting list
-  and the sign-up's link. Every member can use it.
+  and the sign-up's link. A row of six 🏸 above and below the list and the
+  waiting list sets the names apart. Every member can use it.
 
 ### 10.11 Start a Session from a Sign-up
 
@@ -1226,12 +1227,14 @@ in.
 Wednesday Badminton · Wed 2026-12-23 19:00–21:00
 City Sports Hall
 Sign-up closes 2026-12-23 17:00
+🏸🏸🏸🏸🏸🏸
 Signed up 8/8:
 1. Jack
 2. Amy
 ...
 Waiting list:
 1. Tony
+🏸🏸🏸🏸🏸🏸
 Sign up: https://bm.xiti.fyi/…
 ```
 
