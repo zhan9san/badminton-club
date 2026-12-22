@@ -71,6 +71,8 @@ export interface MatchView {
   /** Not played yet and moved to later: it comes right after the current match. */
   later: boolean
   version: number
+  /** When the score was first saved; a correction does not change it. */
+  recordedAt: number | null
 }
 
 function toView(row: MatchRow, matchCount: number, currentMatchNumber: number | null = null): MatchView {
@@ -89,6 +91,7 @@ function toView(row: MatchRow, matchCount: number, currentMatchNumber: number | 
     status: row.status,
     later: row.status === 'pending' && currentMatchNumber !== null && row.match_number < currentMatchNumber,
     version: row.version,
+    recordedAt: row.recorded_at,
   }
 }
 

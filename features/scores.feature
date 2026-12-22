@@ -29,6 +29,32 @@ Feature: Scores and standings
     When I click "Save Result and Open Next Match"
     Then match 1 shows "21 : 15"
 
+  Scenario: A saved score shows in its own line and the highlight moves to the next match
+    When I open the session "Week 1"
+    Then match 1 is highlighted as the current match
+    When I save the score 21 to 15 for the current match
+    Then match 1 shows "21 : 15"
+    And match 1 shows "Saved"
+    And match 2 is highlighted as the current match
+    And the score wheels show 21 and 21
+
+  Scenario: Older results fold away while the session is played, and unfold when it ends
+    Given the first 2 matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I save the score 21 to 15 for the current match
+    Then match 3 shows "21 : 15"
+    And match 1 is folded away
+    And match 2 is folded away
+    When I click "2 earlier results Show"
+    Then match 1 shows "21 : 11"
+    When I click "2 earlier results Hide"
+    Then match 1 is folded away
+    When I save the score 21 to 15 for the current match
+    And I save the score 21 to 15 for the current match
+    Then I see "This session is completed."
+    And match 5 shows "Saved"
+    And the session shows 5 matches
+
   Scenario: Tapping a number and saving straight away saves that number
     When I open the session "Week 1"
     And I tap 19 on the score wheel of "Kevin + Tony"

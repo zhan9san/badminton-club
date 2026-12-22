@@ -8,3 +8,26 @@ body {
   background: #f8fafc;
   color: #0f172a;
 }
+
+/* After a score is saved: its line flashes green once, and the next match's wheels fade in. */
+@keyframes match-saved {
+  from {
+    background-color: #a7f3d0;
+  }
+}
+
+@keyframes match-opens {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .match-saved {
+    animation: match-saved 1.2s ease-out;
+  }
+
+  .match-opens {
+    animation: match-opens 0.25s ease-out;
+  }
+}

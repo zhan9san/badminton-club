@@ -14,6 +14,7 @@ export const zh: Record<keyof typeof en, string> = {
   'common.open': '打开',
   'common.vs': 'vs',
   'common.saved': '已保存。',
+  'common.saving': '正在保存…',
   'common.working': '处理中…',
   'common.failed': '操作没有成功。请检查网络后再点一次；如果一直不行，请刷新页面。',
 
@@ -223,6 +224,11 @@ export const zh: Record<keyof typeof en, string> = {
 
   'session.current': '当前：第 {n}/{total} 场',
   'session.saveResult': '保存比分并开始下一场',
+  'session.savedMatch': '第 {n} 场已保存：{score}',
+  'session.savedMark': '已保存',
+  'session.earlierResults': '之前 {count} 场的比分',
+  'session.showEarlier': '展开',
+  'session.hideEarlier': '收起',
   'session.playLater': '稍后再打',
   'session.playLaterHint': '有人还没准备好？先打下一场，这场在下一场结束后马上进行。',
   'session.movedLater': '第 {n} 场已推后，将在第 {next} 场之后进行。',

@@ -270,9 +270,11 @@ function wheelOf(world: World, label: string): Locator {
 }
 
 When('I save the score {int} to {int} for the current match', async ({ world }, a: number, b: number) => {
-  const before = await world.page.getByTestId('current-match').textContent()
+  const row = world.page.locator('[data-testid="match-row"][data-status="current"]')
+  const number = await row.getAttribute('data-number')
   await enterScores(world.page, a, b)
-  await expect(world.page.getByTestId('current-match')).not.toHaveText(before ?? '')
+  // The highlight moves on, or the last match leaves no current one.
+  await expect(world.page.locator(`[data-status="current"][data-number="${number}"]`)).toHaveCount(0)
 })
 
 // Scrolls the wheel itself, as a flick does; the wheel snaps to the number in its middle band.
@@ -301,7 +303,7 @@ Then('the score wheels show {int} and {int}', async ({ world }, a: number, b: nu
 
 Then('only the current match has score wheels', async ({ world }) => {
   await expect(world.page.getByTestId('current-match').getByRole('listbox')).toHaveCount(2)
-  await expect(world.page.getByTestId('all-matches').getByRole('listbox')).toHaveCount(0)
+  await expect(world.page.getByTestId('all-matches').getByRole('listbox')).toHaveCount(2)
 })
 
 Then('I see a score wheel labeled {string}', async ({ world }, label: string) => {
@@ -309,7 +311,7 @@ Then('I see a score wheel labeled {string}', async ({ world }, label: string) =>
 })
 
 Then('match {int} shows {string}', async ({ world }, n: number, text: string) => {
-  await expect(world.page.getByTestId('match-row').nth(n - 1)).toContainText(text)
+  await expect(world.page.locator(`[data-testid="match-row"][data-number="${n}"]`)).toContainText(text)
 })
 
 Then('match {int} of session {string} has no score', async ({ world }, n: number, title: string) => {
@@ -320,6 +322,16 @@ Then('match {int} of session {string} has no score', async ({ world }, n: number
     n,
   )
   expect(row?.score_a).toBeNull()
+})
+
+Then('match {int} is highlighted as the current match', async ({ world }, n: number) => {
+  const current = world.page.locator('[data-testid="match-row"][data-status="current"]')
+  await expect(current).toHaveCount(1)
+  await expect(current).toHaveAttribute('data-number', String(n))
+})
+
+Then('match {int} is folded away', async ({ world }, n: number) => {
+  await expect(world.page.locator(`[data-testid="match-row"][data-number="${n}"]`)).toHaveCount(0)
 })
 
 Then('the session shows {int} matches', async ({ world }, count: number) => {
@@ -352,7 +364,7 @@ Then('the standings are:', async ({ world }, table: DataTable) => {
 })
 
 When('I correct match {int} to {int} and {int}', async ({ world }, n: number, a: number, b: number) => {
-  const row = world.page.getByTestId('match-row').nth(n - 1)
+  const row = world.page.locator(`[data-testid="match-row"][data-number="${n}"]`)
   await row.getByRole('button', { name: 'Edit Result' }).click()
   const wheels = row.getByRole('listbox')
   await pickScore(wheels.nth(0), a)

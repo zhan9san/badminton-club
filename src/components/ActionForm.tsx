@@ -111,16 +111,19 @@ export function SubmitButton({
   kind = 'primary',
   className,
   disabled,
+  pendingLabel,
 }: {
   children: ReactNode
   kind?: 'primary' | 'secondary' | 'danger'
   className?: string
   disabled?: boolean
+  /** Shown instead of the label while the form is being sent. */
+  pendingLabel?: string
 }) {
   const pending = useContext(PendingContext)
   return (
     <button type="submit" disabled={pending || disabled} className={cx(ui.button, ui[kind], className)}>
-      {children}
+      {pending && pendingLabel ? pendingLabel : children}
     </button>
   )
 }
