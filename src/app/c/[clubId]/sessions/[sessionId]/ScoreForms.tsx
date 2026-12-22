@@ -1,5 +1,6 @@
 'use client'
 
+import { Check } from 'lucide-react'
 import { Fragment, useId, useState } from 'react'
 import { correctResultAction, playLaterAction, saveResultAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
@@ -65,56 +66,139 @@ interface Notice {
   text: string
 }
 
-// Score entry for the current match, and Play Later. Stays mounted while the page refreshes,
-// so a notice such as "someone else saved first" survives the refresh that shows the latest state.
-export function ScorePanel({ match, canPlayLater }: { match: ScoreTarget | null; canPlayLater: boolean }) {
+export interface ListedMatch extends ScoreTarget {
+  number: number
+  a: PlayerName[]
+  b: PlayerName[]
+  status: 'pending' | 'current' | 'finished'
+  later: boolean
+  winner: 'A' | 'B' | null
+}
+
+// The session's matches in one list. Administrators score the current match inside its own
+// line, so a saved score appears where it was entered and the highlight moves on to the next
+// match. While the session is played, all finished matches but the last one saved fold into
+// one line, which keeps the wheels at about the same height on the screen. Stays mounted
+// while the page refreshes, so a notice such as "someone else saved first" survives the
+// refresh that shows the latest state.
+export function MatchList({
+  matches,
+  meId,
+  isAdmin,
+  active,
+  lastSavedId,
+}: {
+  matches: ListedMatch[]
+  /** The viewer's own player, whose name stands out. */
+  meId: string
+  isAdmin: boolean
+  active: boolean
+  /** The finished match whose score was saved last. */
+  lastSavedId: string | null
+}) {
   const { t } = useT()
   const [notice, setNotice] = useState<Notice | null>(null)
+  // The match this page saved last, marked until the next save.
+  const [savedId, setSavedId] = useState<string | null>(null)
+  const [unfolded, setUnfolded] = useState(false)
+  const current = matches.find((m) => m.status === 'current') ?? null
+  const saved = matches.find((m) => m.id === savedId && m.status === 'finished') ?? null
+  const earlier = active ? matches.filter((m) => m.status === 'finished' && m.id !== lastSavedId) : []
+  // Folding a single match would save no room.
+  const folds = earlier.length > 1
+  const shown = folds && !unfolded ? matches.filter((m) => !earlier.includes(m)) : matches
+  const canPlayLater = matches.filter((m) => m.status !== 'finished').length > 1
+  const message = notice && (
+    <p role={notice.kind === 'error' ? 'alert' : 'status'} className={cx(notice.kind === 'error' ? ui.error : ui.ok, 'mb-3')}>
+      {notice.text}
+    </p>
+  )
   return (
-    <div>
-      {notice && (
-        <p role={notice.kind === 'error' ? 'alert' : 'status'} className={cx(notice.kind === 'error' ? ui.error : ui.ok, 'mb-3')}>
-          {notice.text}
-        </p>
-      )}
-      {match && (
-        <CurrentScoreForm
-          key={match.id}
-          match={match}
-          onStale={(text) => setNotice(text ? { kind: 'error', text } : null)}
-          label={t('session.saveResult')}
-        />
-      )}
-      {match && canPlayLater && (
-        <ActionForm
-          key={`later-${match.id}`}
-          action={playLaterAction}
-          className="mt-3"
-          onDone={(state) => {
-            setNotice(state.error ? { kind: 'error', text: state.error } : state.ok ? { kind: 'ok', text: state.ok } : null)
-            return true
-          }}
-        >
-          <input type="hidden" name="matchId" value={match.id} />
-          <SubmitButton kind="secondary" className="w-full">
-            {t('session.playLater')}
-          </SubmitButton>
-          <p className={cx(ui.muted, 'mt-1')}>{t('session.playLaterHint')}</p>
-        </ActionForm>
-      )}
-    </div>
+    <>
+      <h2 className={ui.h2}>
+        {active && current ? t('session.current', { n: current.number, total: matches.length }) : t('session.allMatches')}
+      </h2>
+      {!current && message}
+      <p role="status" className="sr-only">
+        {saved && t('session.savedMatch', { n: saved.number, score: `${saved.scoreA} : ${saved.scoreB}` })}
+      </p>
+      <ol className={cx(ui.list, '[overflow-anchor:none]')} data-testid="all-matches">
+        {folds && (
+          <li>
+            <button
+              type="button"
+              aria-expanded={unfolded}
+              className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-sm text-slate-500"
+              onClick={() => setUnfolded(!unfolded)}
+            >
+              {t('session.earlierResults', { count: earlier.length })}{' '}
+              <span className={ui.link}>{t(unfolded ? 'session.hideEarlier' : 'session.showEarlier')}</span>
+            </button>
+          </li>
+        )}
+        {shown.map((m) =>
+          isAdmin && m.status === 'current' ? (
+            <li
+              key={m.id}
+              className={cx('bg-emerald-50 p-3 inset-ring-2 inset-ring-emerald-500', savedId && 'match-opens')}
+              data-testid="match-row"
+              data-number={m.number}
+              data-status={m.status}
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <MatchNumber number={m.number} status={m.status} />
+                <CurrentLabel />
+              </div>
+              <div data-testid="current-match">
+                {message}
+                <CurrentScoreForm
+                  match={m}
+                  onSaved={() => {
+                    setNotice(null)
+                    setSavedId(m.id)
+                  }}
+                  onStale={(text) => {
+                    setNotice({ kind: 'error', text })
+                    setSavedId(null)
+                  }}
+                />
+                {canPlayLater && (
+                  <ActionForm
+                    action={playLaterAction}
+                    className="mt-3"
+                    onDone={(state) => {
+                      setNotice(state.error ? { kind: 'error', text: state.error } : state.ok ? { kind: 'ok', text: state.ok } : null)
+                      return true
+                    }}
+                  >
+                    <input type="hidden" name="matchId" value={m.id} />
+                    <SubmitButton kind="secondary" className="w-full">
+                      {t('session.playLater')}
+                    </SubmitButton>
+                    <p className={cx(ui.muted, 'mt-1')}>{t('session.playLaterHint')}</p>
+                  </ActionForm>
+                )}
+              </div>
+            </li>
+          ) : (
+            <MatchLine key={m.id} match={m} meId={meId} isAdmin={isAdmin} justSaved={m.id === savedId} />
+          ),
+        )}
+      </ol>
+    </>
   )
 }
 
 function CurrentScoreForm({
   match,
+  onSaved,
   onStale,
-  label,
 }: {
   match: ScoreTarget
-  onStale: (message: string | null) => void
-  label: string
+  onSaved: () => void
+  onStale: (message: string) => void
 }) {
+  const { t } = useT()
   const [a, setA] = useState(START)
   const [b, setB] = useState(START)
   return (
@@ -126,39 +210,62 @@ function CurrentScoreForm({
           onStale(state.error)
           return true
         }
-        onStale(null)
+        if (!state.error) onSaved()
       }}
       className="space-y-3"
     >
       <ScoreWheels match={match} a={a} b={b} setA={setA} setB={setB} />
-      <SubmitButton className="w-full">{label}</SubmitButton>
+      <SubmitButton className="w-full" pendingLabel={t('common.saving')}>
+        {t('session.saveResult')}
+      </SubmitButton>
     </ActionForm>
   )
 }
 
-export interface MatchLineProps {
-  number: number
-  a: PlayerName[]
-  b: PlayerName[]
-  /** The viewer's own player, whose name stands out. */
-  meId: string
-  status: 'pending' | 'current' | 'finished'
-  later: boolean
-  scoreA: number | null
-  scoreB: number | null
-  winner: 'A' | 'B' | null
-  /** Set for administrators: the finished match they can correct. */
-  correct: ScoreTarget | null
-  /** Leaves room for Edit on every line, for administrators. */
-  editColumn: boolean
+function MatchNumber({ number, status }: { number: number; status: ListedMatch['status'] }) {
+  return (
+    <span
+      className={cx(
+        'inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
+        status === 'current'
+          ? 'bg-emerald-600 text-white'
+          : status === 'finished'
+            ? 'bg-slate-100 text-slate-500'
+            : 'border border-slate-200 text-slate-400',
+      )}
+    >
+      {number}
+    </span>
+  )
+}
+
+function CurrentLabel() {
+  const { t } = useT()
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-xs leading-tight font-semibold text-white">
+      <span className="size-1.5 rounded-full bg-lime-300" />
+      {t('status.current')}
+    </span>
+  )
 }
 
 // One line of the schedule: number, pairs, and the score, Current, Moved to later or vs.
 // A finished match shows the winning pair and its score in bold and the losing pair in grey.
 // Administrators correct a finished match with Edit, which opens the wheels under the line.
-export function MatchLine({ number, a, b, meId, status, later, scoreA, scoreB, winner, correct, editColumn }: MatchLineProps) {
+function MatchLine({
+  match,
+  meId,
+  isAdmin,
+  justSaved,
+}: {
+  match: ListedMatch
+  meId: string
+  isAdmin: boolean
+  justSaved: boolean
+}) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
+  const { number, a, b, status, later, scoreA, scoreB, winner } = match
   const current = status === 'current'
   const finished = status === 'finished'
   const pair = (team: PlayerName[], side: 'A' | 'B') => (
@@ -184,10 +291,7 @@ export function MatchLine({ number, a, b, meId, status, later, scoreA, scoreB, w
       <span className={winner === 'B' ? 'font-bold text-slate-900' : 'text-slate-400'}>{scoreB}</span>
     </span>
   ) : current ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-xs leading-tight font-semibold text-white">
-      <span className="size-1.5 rounded-full bg-lime-300" />
-      {t('status.current')}
-    </span>
+    <CurrentLabel />
   ) : later ? (
     <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs leading-tight text-amber-900">
       {t('status.later')}
@@ -196,27 +300,33 @@ export function MatchLine({ number, a, b, meId, status, later, scoreA, scoreB, w
     <span className="text-xs text-slate-400">{t('common.vs')}</span>
   )
   return (
-    <li className={cx('px-3 py-3', current && 'bg-emerald-50')} data-testid="match-row" data-status={status}>
+    <li
+      className={cx('px-3 py-3', current && 'bg-emerald-50', justSaved && 'match-saved')}
+      data-testid="match-row"
+      data-number={number}
+      data-status={status}
+    >
       <div
         className={cx(
           'grid items-center gap-x-2',
-          editColumn ? 'grid-cols-[1.5rem_1fr_minmax(3.5rem,auto)_1fr_2.25rem]' : 'grid-cols-[1.5rem_1fr_minmax(3.5rem,auto)_1fr]',
+          isAdmin ? 'grid-cols-[1.5rem_1fr_minmax(3.5rem,auto)_1fr_2.25rem]' : 'grid-cols-[1.5rem_1fr_minmax(3.5rem,auto)_1fr]',
         )}
       >
-        <span
-          className={cx(
-            'inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
-            current ? 'bg-emerald-600 text-white' : finished ? 'bg-slate-100 text-slate-500' : 'border border-slate-200 text-slate-400',
-          )}
-        >
-          {number}
-        </span>
+        <MatchNumber number={number} status={status} />
         {pair(a, 'A')}
-        <span className="text-center">{middle}</span>
+        <span className="text-center">
+          {middle}
+          {justSaved && (
+            <span className="flex items-center justify-center gap-0.5 text-xs font-semibold text-emerald-700">
+              <Check aria-hidden className="size-3.5" />
+              {t('session.savedMark')}
+            </span>
+          )}
+        </span>
         {pair(b, 'B')}
-        {editColumn && (
+        {isAdmin && (
           <span className="text-right">
-            {correct && !open && (
+            {finished && !open && (
               <button type="button" className={cx(ui.link, 'text-sm')} onClick={() => setOpen(true)}>
                 <span aria-hidden>{t('common.edit')}</span>
                 <span className="sr-only">{t('session.editResult')}</span>
@@ -225,7 +335,7 @@ export function MatchLine({ number, a, b, meId, status, later, scoreA, scoreB, w
           </span>
         )}
       </div>
-      {correct && open && <CorrectScoreForm match={correct} onClose={() => setOpen(false)} />}
+      {isAdmin && finished && open && <CorrectScoreForm match={match} onClose={() => setOpen(false)} />}
     </li>
   )
 }

@@ -431,6 +431,9 @@ contains the two pairs of each match.
    that was played later.
 6. If no pending match remains, the session becomes `completed`.
 7. Steps 5 and 6 succeed or fail together; if any part fails, nothing changes.
+8. The administrator sees that the score was saved without looking for it: it
+   appears in the match's own line, where it was entered, marked `Saved`, and
+   the highlight and the wheels move to the next match (Section 11.10).
 
 ### 10.3 Play a Match Later
 
@@ -921,8 +924,6 @@ Match 2: ...
 
 ### 11.10 Session Detail
 
-Picture: Session Detail for a member, in [issue #21].
-
 The page has two tabs, `Matches` and `Standings`, shown as a two-part switch
 with an icon on each. The header above them stays on both:
 
@@ -945,38 +946,55 @@ The label above the name is the session's state, as on Sessions: `Active`,
 
 ```text
 Current: Match 4/9
-
- Jack + Amy     Kevin + Tony
-     19              13
-     20              14
-   [ 21 ]    :     [ 15 ]
-     22              16
-     23              17
-[ Save Result and Open Next Match ]
-[ Play Later ]
-[ End Session ]
-
-All matches
-(1)  Jack + Amy    21 : 18   Kevin + Tony   Edit
-(2)  Wang + Kevin  21 : 16   Jack + Tony    Edit
-(3)  Amy + Tony    18 : 21   Wang + Jack    Edit
-(4)  Kevin + Wang  Current   Amy + Jack
+2 earlier results                             Show
+(3)  Amy + Tony    18 : 21   Wang + Jack      Edit
+                   ✓ Saved
++------------------------------------------------+
+| (4)  Current                                   |
+|      Kevin + Wang            Amy + Jack        |
+|           19                     13            |
+|           20                     14            |
+|         [ 21 ]        :        [ 15 ]          |
+|           22                     16            |
+|           23                     17            |
+| [ Save Result and Open Next Match ]            |
+| [ Play Later ]                                 |
++------------------------------------------------+
 (5)  Jack + Tony      vs     Wang + Amy
 ...
+
+[ End Session ]
 ```
 
-Members see the current match instead of the wheels, outlined in green:
+Members see the same list, with the current match as a line like the others,
+tinted green and without wheels or buttons:
 
 ```text
-Current: Match 4/9
-(K) Kevin               VS               Amy (A)
-(W) Wang                                Jack (J)
+(4)  Kevin + Wang  Current   Amy + Jack
 ```
 
-In `All matches`, each match number is in a small circle, filled green for
-the current match, whose row is tinted green. A finished match shows the
-winning pair and its score in bold and the losing pair in grey. The viewer's
-own name is green.
+Each match number is in a small circle, filled green for the current match,
+whose line is tinted green. A finished match shows the winning pair and its
+score in bold and the losing pair in grey. The viewer's own name is green in
+every line without wheels.
+
+When the administrator saves a score:
+
+1. The button says `Saving…` (`正在保存…`) until the save is done.
+2. The wheels close. The match's line shows its score, marked `Saved`
+   (`已保存`) until the next save or until the page is opened again, and
+   flashes green once.
+3. The next match is highlighted and its wheels open at 21 : 21.
+4. The match saved before it folds away with the older ones, so the wheels
+   and the button stay at about the same height on the screen.
+
+If the save fails, the message shows by the wheels.
+
+While the session is active, finished matches fold into one line,
+`2 earlier results` (`之前 2 场的比分`), except the one saved last. `Show`
+(`展开`) unfolds them and `Hide` (`收起`) folds them again. A single older match is
+not folded, since that would save no room. Members' lists fold the same way.
+Once the session is completed, every match shows.
 
 `Standings`:
 
@@ -995,10 +1013,14 @@ Standings after Match 3/9
   to the page or sharing its link keeps the tab. The tab does not change by
   itself while the page is open: an administrator who saves the last score
   or ends the session stays on `Matches`.
-- `Matches` shows the current match, then one line per match: its number,
-  the two pairs, and the score, `Current`, `Moved to later` or `vs` for a
-  match not played yet. Members see the current match's pairs instead of the
-  wheels.
+- `Matches` shows one line per match in schedule order: its number, the two
+  pairs, and the score, `Current`, `Moved to later` or `vs` for a match not
+  played yet. The title above the list is the current match's number, or
+  `All matches` when no match is being played.
+- A match played later keeps its place in the list, so the highlight can move
+  back up to it.
+- `End Session`, or `Delete Session` before the first score, is below the
+  list, away from the save button.
 - Administrators see `Edit` on each finished match, which opens the wheels
   under it (Section 10.4).
 - Once the session is completed, the header says
@@ -1926,6 +1948,11 @@ catches pull requests that pass alone but break together.
   data.
 - [ ] Scores are picked on scroll wheels from 0 to 30 that start at 21, with
   no keyboard.
+- [ ] The wheels are in the current match's own line in the match list. After
+  a save that line shows the score, marked `Saved`, and the highlight and the
+  wheels move to the next match.
+- [ ] While a session is active, older finished matches fold into one line
+  that `Show` unfolds; the match saved last always shows.
 - [ ] Score wheels are labeled with player names; `Team A` and `Team B` never
   appear.
 - [ ] Saving a result and advancing the session succeed or fail together.

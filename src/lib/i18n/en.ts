@@ -12,6 +12,7 @@ export const en = {
   'common.open': 'Open',
   'common.vs': 'vs',
   'common.saved': 'Saved.',
+  'common.saving': 'Saving…',
   'common.working': 'Working…',
   'common.failed': 'That did not go through. Check your connection and tap again. If it keeps failing, reload the page.',
 
@@ -222,6 +223,11 @@ export const en = {
 
   'session.current': 'Current: Match {n}/{total}',
   'session.saveResult': 'Save Result and Open Next Match',
+  'session.savedMatch': 'Match {n} saved: {score}',
+  'session.savedMark': 'Saved',
+  'session.earlierResults': '{count} earlier results',
+  'session.showEarlier': 'Show',
+  'session.hideEarlier': 'Hide',
   'session.playLater': 'Play Later',
   'session.playLaterHint': 'Someone not ready? Start the next match now. This one is played as soon as that one ends.',
   'session.movedLater': 'Match {n} moved to later. It will be played after match {next}.',
