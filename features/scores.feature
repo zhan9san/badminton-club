@@ -18,6 +18,7 @@ Feature: Scores and standings
     When I open the session "Week 1"
     Then I see a score wheel labeled "Jack + Amy"
     And I see a score wheel labeled "Kevin + Tony"
+    And every pair in the match list shows one player per line
     And I do not see "Team A"
     And I do not see "Team B"
 

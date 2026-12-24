@@ -154,11 +154,9 @@ Then('only the players {string} are ticked', async ({ world }, list: string) => 
 })
 
 async function reviewedSchedule(page: Page): Promise<{ teamA: string[]; teamB: string[] }[]> {
-  const rows = await page.getByTestId('review-match').allTextContents()
-  return rows.map((text) => {
-    const [, a, b] = text.match(/^Match \d+: (.+) vs (.+)$/)!
-    return { teamA: a.split(' + '), teamB: b.split(' + ') }
-  })
+  const pairs = await page.getByTestId('review-match').getByTestId('pair').allTextContents()
+  const teams = pairs.map((text) => text.split(' + '))
+  return Array.from({ length: teams.length / 2 }, (_, i) => ({ teamA: teams[2 * i], teamB: teams[2 * i + 1] }))
 }
 
 function teammateCounts(matches: { teamA: string[]; teamB: string[] }[]) {
@@ -322,6 +320,17 @@ Then('match {int} of session {string} has no score', async ({ world }, n: number
     n,
   )
   expect(row?.score_a).toBeNull()
+})
+
+Then('every pair in the match list shows one player per line', async ({ world }) => {
+  const pairs = world.page.getByTestId('all-matches').getByTestId('pair')
+  await expect(pairs.first()).toBeVisible()
+  for (const pair of await pairs.all()) {
+    const names = pair.locator('> span:not(.sr-only)')
+    await expect(names).toHaveCount(2)
+    const [first, second] = [await names.nth(0).boundingBox(), await names.nth(1).boundingBox()]
+    expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height - 1)
+  }
 })
 
 Then('match {int} is highlighted as the current match', async ({ world }, n: number) => {

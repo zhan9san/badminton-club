@@ -212,7 +212,6 @@ export const zh: Record<keyof typeof en, string> = {
   'newSession.generate': '生成完整赛程',
   'newSession.noPlayers': '还没有可选的球员，请先添加球员。',
   'review.title': '确认赛程',
-  'review.match': '第 {n} 场：{a} vs {b}',
   'review.regenerate': '重新生成赛程',
   'review.confirm': '确认并开始',
   'review.note': '确认之前不会保存任何内容。',

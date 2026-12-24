@@ -211,7 +211,6 @@ export const en = {
   'newSession.generate': 'Generate Full Schedule',
   'newSession.noPlayers': 'No active players yet. Add players first.',
   'review.title': 'Schedule Review',
-  'review.match': 'Match {n}: {a} vs {b}',
   'review.regenerate': 'Regenerate Schedule',
   'review.confirm': 'Confirm and Start',
   'review.note': 'Nothing is saved until you confirm.',
