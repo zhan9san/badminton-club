@@ -1,10 +1,12 @@
 'use client'
 
 import { Check } from 'lucide-react'
-import { Fragment, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { correctResultAction, playLaterAction, saveResultAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { useT } from '@/components/I18nProvider'
+import { MatchNumber } from '@/components/MatchNumber'
+import { PairNames } from '@/components/PairNames'
 import { ScoreWheel } from '@/components/ScoreWheel'
 import type { PlayerName } from '@/components/Versus'
 import { cx, ui } from '@/components/ui'
@@ -18,6 +20,8 @@ const MAX = 30
 export interface ScoreTarget {
   id: string
   version: number
+  a: PlayerName[]
+  b: PlayerName[]
   labelA: string
   labelB: string
   scoreA: number | null
@@ -42,16 +46,16 @@ function ScoreWheels({
   // An older score above 30 still shows when it is corrected.
   const max = Math.max(MAX, match.scoreA ?? 0, match.scoreB ?? 0)
   return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-x-3 gap-y-1">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-x-3 gap-y-1">
       <input type="hidden" name="matchId" value={match.id} />
       <input type="hidden" name="version" value={match.version} />
-      <p id={`${id}-a`} className="text-center font-medium break-words">
-        {match.labelA}
-      </p>
+      <div id={`${id}-a`} className="text-center font-medium">
+        <PairNames team={match.a} />
+      </div>
       <span />
-      <p id={`${id}-b`} className="text-center font-medium break-words">
-        {match.labelB}
-      </p>
+      <div id={`${id}-b`} className="text-center font-medium">
+        <PairNames team={match.b} />
+      </div>
       <ScoreWheel name="scoreA" labelId={`${id}-a`} value={a} max={max} onChange={setA} />
       <span aria-hidden className="self-center text-2xl font-semibold text-slate-400">
         :
@@ -68,8 +72,6 @@ interface Notice {
 
 export interface ListedMatch extends ScoreTarget {
   number: number
-  a: PlayerName[]
-  b: PlayerName[]
   status: 'pending' | 'current' | 'finished'
   later: boolean
   winner: 'A' | 'B' | null
@@ -222,23 +224,6 @@ function CurrentScoreForm({
   )
 }
 
-function MatchNumber({ number, status }: { number: number; status: ListedMatch['status'] }) {
-  return (
-    <span
-      className={cx(
-        'inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
-        status === 'current'
-          ? 'bg-emerald-600 text-white'
-          : status === 'finished'
-            ? 'bg-slate-100 text-slate-500'
-            : 'border border-slate-200 text-slate-400',
-      )}
-    >
-      {number}
-    </span>
-  )
-}
-
 function CurrentLabel() {
   const { t } = useT()
   return (
@@ -269,20 +254,14 @@ function MatchLine({
   const current = status === 'current'
   const finished = status === 'finished'
   const pair = (team: PlayerName[], side: 'A' | 'B') => (
-    <span
+    <PairNames
+      team={team}
+      meId={meId}
       className={cx(
-        'break-words',
         finished && (winner === side ? 'font-semibold text-slate-900' : 'text-slate-500'),
         side === 'A' && 'text-right',
       )}
-    >
-      {team.map((player, index) => (
-        <Fragment key={player.id}>
-          {index > 0 && ' + '}
-          <span className={player.id === meId ? 'font-semibold text-emerald-700' : undefined}>{player.name}</span>
-        </Fragment>
-      ))}
-    </span>
+    />
   )
   const middle = finished ? (
     <span className="whitespace-nowrap tabular-nums">
@@ -309,7 +288,9 @@ function MatchLine({
       <div
         className={cx(
           'grid items-center gap-x-2',
-          isAdmin ? 'grid-cols-[1.5rem_1fr_minmax(3.5rem,auto)_1fr_2.25rem]' : 'grid-cols-[1.5rem_1fr_minmax(3.5rem,auto)_1fr]',
+          isAdmin
+            ? 'grid-cols-[1.5rem_minmax(0,1fr)_minmax(3.5rem,auto)_minmax(0,1fr)_2.25rem]'
+            : 'grid-cols-[1.5rem_minmax(0,1fr)_minmax(3.5rem,auto)_minmax(0,1fr)]',
         )}
       >
         <MatchNumber number={number} status={status} />

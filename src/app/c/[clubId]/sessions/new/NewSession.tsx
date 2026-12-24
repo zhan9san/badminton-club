@@ -4,6 +4,8 @@ import { unstable_rethrow } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { confirmSessionAction, quickAddPlayerAction, replaceWaitingSessionAction } from '@/app/actions/sessions'
 import { useT } from '@/components/I18nProvider'
+import { MatchNumber } from '@/components/MatchNumber'
+import { PairNames } from '@/components/PairNames'
 import { cx, ui } from '@/components/ui'
 import { suggestTitle } from '@/lib/domain/names'
 import { formatFor, generateSchedule, type ScheduledMatch } from '@/lib/domain/schedule'
@@ -99,7 +101,7 @@ export function NewSession({
     })
   }
 
-  const pair = (team: string[]) => team.map((id) => names[id]).join(' + ')
+  const people = (team: string[]) => team.map((id) => ({ id, name: names[id] }))
 
   if (schedule) {
     return (
@@ -111,8 +113,15 @@ export function NewSession({
         </p>
         <ol className={ui.list} data-testid="schedule-review">
           {schedule.map((match, index) => (
-            <li key={index} className="px-4 py-3" data-testid="review-match">
-              {t('review.match', { n: index + 1, a: pair(match.teamA), b: pair(match.teamB) })}
+            <li
+              key={index}
+              className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(3.5rem,auto)_minmax(0,1fr)] items-center gap-x-2 px-3 py-3"
+              data-testid="review-match"
+            >
+              <MatchNumber number={index + 1} status="pending" />
+              <PairNames team={people(match.teamA)} className="text-right" />
+              <span className="text-center text-xs text-slate-400">{t('common.vs')}</span>
+              <PairNames team={people(match.teamB)} />
             </li>
           ))}
         </ol>

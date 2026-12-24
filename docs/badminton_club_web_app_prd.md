@@ -725,6 +725,11 @@ Every screen follows the same look:
   marked `Current`; Home's card for a session being played is marked `Live`.
 - **Results**: in a list of matches, the winning pair and its score are bold
   and the losing pair is grey.
+- **Pairs**: in a list of matches, and above the score wheels, the two players
+  of a pair are on two lines with no `+` between them. In a list, both pairs
+  sit next to the score, and a long name wraps inside its own column.
+  Sentences, such as the current match on a sign-up, keep the pair on one
+  line: `Jack + Amy`.
 - **States**: states such as `Open`, `Active`, `Current` and `Upcoming` are
   small coloured labels.
 - **Empty pages**: a list with nothing in it shows a large icon, a title and
@@ -886,7 +891,8 @@ Match row:
 
 ```text
 2026-10-08 · Wednesday Badminton · Match 4
-Jack + Amy  21 : 18  Kevin + Tony
+ Jack            Kevin
+ Amy   21 : 18   Tony
 Result: Win
 ```
 
@@ -914,8 +920,9 @@ Selected players: 5 to 8
 ### 11.9 Schedule Review
 
 ```text
-Match 1: Jack + Amy vs Kevin + Tony
-Match 2: ...
+      Jack        Kevin
+(1)    Amy   vs   Tony
+(2)   ...
 ...
 [ Regenerate Schedule ]
 [ Back ]
@@ -947,11 +954,12 @@ The label above the name is the session's state, as on Sessions: `Active`,
 ```text
 Current: Match 4/9
 2 earlier results                             Show
-(3)  Amy + Tony    18 : 21   Wang + Jack      Edit
-                   ✓ Saved
+        Amy    18 : 21    Wang
+(3)    Tony    ✓ Saved    Jack                Edit
 +------------------------------------------------+
 | (4)  Current                                   |
-|      Kevin + Wang            Amy + Jack        |
+|         Kevin                   Amy            |
+|          Wang                   Jack           |
 |           19                     13            |
 |           20                     14            |
 |         [ 21 ]        :        [ 15 ]          |
@@ -960,7 +968,8 @@ Current: Match 4/9
 | [ Save Result and Open Next Match ]            |
 | [ Play Later ]                                 |
 +------------------------------------------------+
-(5)  Jack + Tony      vs     Wang + Amy
+       Jack               Wang
+(5)    Tony      vs       Amy
 ...
 
 [ End Session ]
@@ -970,7 +979,8 @@ Members see the same list, with the current match as a line like the others,
 tinted green and without wheels or buttons:
 
 ```text
-(4)  Kevin + Wang  Current   Amy + Jack
+      Kevin               Amy
+(4)    Wang    Current    Jack
 ```
 
 Each match number is in a small circle, filled green for the current match,
@@ -1045,8 +1055,10 @@ Up next: starts when 2026-12-23 01 ends.
   Matches 0/9  |  Standings
 
 All matches
-1  Jack + Amy      vs   Kevin + Tony
-2  Wang + Kevin    vs   Jack + Tony
+       Jack               Kevin
+(1)     Amy      vs       Tony
+       Wang               Jack
+(2)   Kevin      vs       Tony
 ...
 ```
 
@@ -2027,6 +2039,8 @@ catches pull requests that pass alone but break together.
   `Copy for WeChat` leaves them out.
 - [ ] In match lists the winning pair is bold, the losing pair grey, and the
   viewer's own name green.
+- [ ] The match list, My History, the schedule review and the score wheels
+  show a pair as two lines, one player on each, without `+`.
 - [ ] My Matches groups matches under their session, with the user's pair on
   the left.
 - [ ] Empty My Matches, My History, Sessions and Sign-ups show an icon, a
