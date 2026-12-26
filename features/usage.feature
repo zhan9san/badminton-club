@@ -67,7 +67,7 @@ Feature: Usage statistics
     When I open the home page of club "Wed"
     And I am logged in as the platform owner
     And I open the platform page
-    And I click "Usage"
+    And I open the "Usage" tab
     Then I see "Active accounts per week"
     And the club "Wed" shows "Active members 1 of 2 · Sign-ups 0"
     And the club "Wed" shows "Sessions 1 · Scores 5"
@@ -98,8 +98,8 @@ Feature: Usage statistics
     When I open the shared link of sign-up "Thu"
     And I am logged in as the platform owner
     And I open the platform page
-    And I click "Users"
-    And I search the users for "Lily"
+    Then the "Users" tab is open
+    When I search the users for "Lily"
     Then the only user shown is "Lily" with "Not in a club"
     And I see "Opened a shared sign-up of Wed"
     And the page fits 360 pixels wide without sideways scrolling
@@ -116,6 +116,14 @@ Feature: Usage statistics
     And I search the users for "Nora"
     Then the only user shown is "Nora" with "Nora W"
     And I see "Asked to join Wed,"
+
+  Scenario: Tapping a club shows its people
+    Given I am logged in as the platform owner
+    When I open the platform page
+    And I open the "Clubs" tab
+    Then the page fits 360 pixels wide without sideways scrolling
+    When I open the people of club "Wed"
+    Then the users shown are "Amy, Jack"
 
   Scenario: Only the platform owner can open Users
     Given I am logged in as "Jack"

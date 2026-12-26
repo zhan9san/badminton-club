@@ -365,8 +365,9 @@ export const zh: Record<keyof typeof en, string> = {
 
   'platform.title': '平台管理',
   'platform.clubs': '俱乐部',
-  'platform.admins': '管理员：{names}',
-  'platform.members': '成员：{count}',
+  'platform.admins': '{count} 名管理员',
+  'platform.awaiting': '等待首位管理员登录：{who}',
+  'platform.members': '{count} 名成员',
   'platform.create': '创建俱乐部',
   'platform.adminName': '首位管理员的名字',
   'platform.adminEmail': '首位管理员的邮箱',
@@ -374,7 +375,7 @@ export const zh: Record<keyof typeof en, string> = {
   'platform.none': '还没有俱乐部。',
 
   'users.title': '用户',
-  'users.registered': '已注册 {count} 人',
+  'users.allClubs': '{club}：显示所有人',
   'users.search': '搜索名字或邮箱',
   'users.searchButton': '搜索',
   'users.show.all': '全部 {count}',

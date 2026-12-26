@@ -47,7 +47,7 @@ export async function createClubAction(_: ActionState | null, form: FormData): P
 }
 
 export async function platformCreateClubAction(_: ActionState | null, form: FormData): Promise<ActionState> {
-  return act(async () => {
+  const result = await act(async () => {
     const viewer = await requireViewer()
     platformCreateClub(await getCtx(), viewer, {
       name: field(form, 'name'),
@@ -55,10 +55,10 @@ export async function platformCreateClubAction(_: ActionState | null, form: Form
       adminName: field(form, 'adminName'),
       adminEmail: field(form, 'adminEmail'),
     })
-    refresh()
-    const { t } = await getT()
-    return { ok: t('platform.created') }
   })
+  if (result.error) return result
+  refresh()
+  redirect('/platform/clubs?created=1')
 }
 
 export async function requestToJoinAction(_: ActionState | null, form: FormData): Promise<ActionState> {

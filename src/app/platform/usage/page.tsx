@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { PlatformHeader } from '@/components/PlatformHeader'
 import { TopBar } from '@/components/TopBar'
 import { cx, ui } from '@/components/ui'
 import { pageLog, screenLabel, usageSummary } from '@/lib/server/usage'
@@ -24,13 +25,8 @@ export default async function UsagePage({
     <>
       <TopBar />
       <main className={ui.page}>
-        <Link href="/platform" className={cx(ui.link, 'text-sm')}>
-          ‹ {t('platform.title')}
-        </Link>
-        <div className="mb-4 mt-2 flex items-baseline justify-between gap-2">
-          <h1 className="text-xl font-semibold">{t('usage.title')}</h1>
-          <span className={ui.muted}>{t('usage.timeZone', { zone: summary.timeZone })}</span>
-        </div>
+        <PlatformHeader viewer={viewer} tab="usage" />
+        <p className={cx(ui.muted, 'mt-3 mb-2 text-right')}>{t('usage.timeZone', { zone: summary.timeZone })}</p>
 
         <dl className={cx(ui.list, 'text-sm')} data-testid="usage-summary">
           <div className={ui.row}>

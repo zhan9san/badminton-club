@@ -1158,13 +1158,28 @@ We record which pages you open to see how the site is used. ...
 
 ### 11.14 Platform (Platform Owner)
 
+Three tabs under one title, the same tabs as on a sign-up or a session:
+`Users` (Section 11.19), `Clubs` and `Usage` (Section 11.17). It opens on
+`Users`. Each tab has its own link.
+
 ```text
-Platform                     [ Users ] [ Usage ]
-Clubs
-Wednesday Badminton   Admins: Jack   Members: 8
-Sunday Smash          Admins: Amy    Members: 6
-[ Create club ]
+Platform                        [ (+) Create club ]
+[ Users 8 | Clubs 2 | Usage ]
+
+Wednesday Badminton                              ›
+Members 7 · Admins 2
+Last used 2026-12-26
+Sunday Smash                                     ›
+Members 0 · Admins 0
+Waiting for Amy · amy@example.com to log in
+Last used 2026-12-18
 ```
+
+- `Clubs` lists the most recently used club first. Tapping a club shows its
+  people in `Users`.
+- A first administrator who has not logged in yet is named with their email.
+- `Create club` is on the `Clubs` tab only. It opens a page of its own, and
+  creating the club leads back to the list with a confirmation.
 
 ### 11.15 Sign-ups
 
@@ -1335,10 +1350,10 @@ still open.
 
 ### 11.17 Usage (Platform Owner)
 
-Opened from `Platform`. The rules are in Section 16.
+A tab of `Platform`. The rules are in Section 16.
 
 ```text
-Usage                      Times: Asia/Shanghai
+                           Times: Asia/Shanghai
 Active accounts   7 days: 12   30 days: 18
 New accounts      30 days: 3
 Active clubs      30 days: 2 of 3
@@ -1413,11 +1428,10 @@ Account
 
 ### 11.19 Users (Platform Owner)
 
-Opened from `Platform`. It shows who has registered and which clubs they are
+The first tab of `Platform`. It shows who has registered and which clubs they are
 in, so the owner notices people who got stuck before joining one.
 
 ```text
-Users                                 8 registered
 [ Search name or email                    ] [ 🔍 ]
 [ All 8 ] [ Not in a club 1 ] [ Waiting 1 ]
 
@@ -1447,6 +1461,9 @@ Users                                 8 registered
   join with. An account has no name of its own, so without either only the
   email shows.
 - Search finds part of a name or email, within the chosen filter.
+- Opened from a club, it lists only that club's members and those waiting to
+  join it, with the club's name in place of the filters. Tapping the name
+  shows everyone again.
 - Tapping a person opens the page log in `Usage` for that account.
 - The page only shows people. Members are managed by each club's
   administrators, who do not see this page. Dates are in the platform time
@@ -2128,6 +2145,8 @@ catches pull requests that pass alone but break together.
   scores recorded in the last 30 days, and the day it was last used.
 - [ ] The page log is newest first, 50 per page, and can be filtered by
   account or club; it never shows what a page contained.
+- [ ] `Platform` has the tabs `Users`, `Clubs` and `Usage`; tapping a club shows
+  its members and those waiting to join it.
 - [ ] `Users` lists every account with its clubs and roles, people in no club
   first, then those waiting for approval; it can be searched and filtered, and
   only the platform owner can open it.
