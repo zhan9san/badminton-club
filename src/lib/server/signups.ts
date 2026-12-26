@@ -19,11 +19,21 @@ import {
 } from '@/lib/domain/signups'
 import type { Side } from '@/lib/domain/scores'
 import { combineStandings, computeStandings, type SessionResults, type StandingRow } from '@/lib/domain/standings'
-import { clubById, membership, playerById, playerNames, requireAdmin, requireMember, type ClubRow } from './clubs'
+import {
+  clubById,
+  createJoinRequest,
+  joinState,
+  playerById,
+  playerNames,
+  requireAdmin,
+  requireMember,
+  type ClubRow,
+} from './clubs'
 import type { Ctx } from './context'
 import { all, get, newId, run, tx } from './db'
 import { AppError } from './errors'
 import { sessionAhead } from './sessions'
+import { addEntry } from './signupEntries'
 
 const PAGE_SIZE = 20
 const HOME_LIMIT = 3
@@ -229,20 +239,6 @@ function loadForMember(ctx: Ctx, accountId: string, signupId: string) {
   if (!signup) throw new AppError('signup.notFound')
   const { club, me } = requireMember(ctx, accountId, signup.club_id)
   return { signup, club, me }
-}
-
-// Adds a player at the end, unless they are already on the sign-up.
-function addEntry(ctx: Ctx, signupId: string, playerId: string, accountId: string) {
-  run(
-    ctx.db,
-    `INSERT OR IGNORE INTO signup_entries (signup_id, player_id, seq, added_by, created_at)
-     SELECT ?, ?, COALESCE(MAX(seq), 0) + 1, ?, ? FROM signup_entries WHERE signup_id = ?`,
-    signupId,
-    playerId,
-    accountId,
-    ctx.now,
-    signupId,
-  )
 }
 
 // ---------- Administrators ----------
@@ -458,10 +454,38 @@ export function homeSignups(ctx: Ctx, accountId: string, clubId: string) {
   }
 }
 
-// For a shared link: members go to the sign-up; anyone else learns only the club's name.
+// For a shared link: members go to the sign-up. Anyone else sees when and where it is and how
+// many signed up, but no names, and can ask to join the club from there.
 export function signupLink(ctx: Ctx, accountId: string, signupId: string) {
-  const signup = signupById(ctx, signupId)
-  if (!signup) return null
-  const club = clubById(ctx, signup.club_id)!
-  return { clubId: club.id, clubName: club.name, member: !!membership(ctx, accountId, club.id) }
+  const row = signupById(ctx, signupId)
+  if (!row) return null
+  const club = clubById(ctx, row.club_id)!
+  const { list, waiting, date, start, end, venue, spots, deadline, phase } = toView(ctx, row, club)
+  const join = joinState(ctx, accountId, club.id)
+  return {
+    club: { id: club.id, name: club.name },
+    ...join,
+    member: join.state === 'member',
+    // The pending request is for this sign-up, for another one, or only for the club.
+    wants: join.requestSignupId === null ? 'club' : join.requestSignupId === signupId ? 'this' : 'other',
+    signup: { id: signupId, date, start, end, venue, spots, deadline, phase, count: list.length, waitingCount: waiting.length },
+  } as const
+}
+
+// Asks to join the sign-up's club and to be put on the sign-up when an administrator approves.
+// A request already waiting is kept and gets the sign-up added.
+export function requestFromSignup(ctx: Ctx, accountId: string, signupId: string, nameInput: unknown) {
+  tx(ctx.db, () => {
+    const signup = signupById(ctx, signupId)
+    if (!signup) throw new AppError('signup.notFound')
+    const { state, requestId } = joinState(ctx, accountId, signup.club_id)
+    // Asking after the deadline is only about the club.
+    const open = phaseAt(times(signup), localNow(ctx, clubById(ctx, signup.club_id)!)) === 'open'
+    if (state === 'pending') {
+      if (!open) throw new AppError('signup.closedNow')
+      run(ctx.db, 'UPDATE join_requests SET signup_id = ? WHERE id = ?', signupId, requestId)
+      return
+    }
+    createJoinRequest(ctx, accountId, signup.club_id, nameInput, open ? signupId : null)
+  })
 }

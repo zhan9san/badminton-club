@@ -9,6 +9,7 @@ import {
   createSignup,
   deleteSignup,
   removeFromSignup,
+  requestFromSignup,
   signUp,
   updateSignup,
 } from '@/lib/server/signups'
@@ -52,6 +53,14 @@ export async function updateSignupAction(_: ActionState | null, form: FormData):
     refresh()
     const { t } = await getT()
     return { ok: t('common.saved') }
+  })
+}
+
+export async function requestFromSignupAction(_: ActionState | null, form: FormData): Promise<ActionState> {
+  return act(async () => {
+    const viewer = await requireViewer()
+    requestFromSignup(await getCtx(), viewer.accountId, field(form, 'signupId'), field(form, 'name'))
+    refresh()
   })
 }
 

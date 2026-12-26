@@ -1,6 +1,6 @@
 import { CalendarPlus, ChevronRight, Clock, ListOrdered, MapPin, Swords, Trophy, UserPlus } from 'lucide-react'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { addToSignupAction, copyToNextWeekAction, deleteSignupAction, removeFromSignupAction } from '@/app/actions/signups'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { Avatar } from '@/components/Avatar'
@@ -14,8 +14,7 @@ import { cx, ui } from '@/components/ui'
 import { pairLabel } from '@/lib/domain/format'
 import { copyText, dayLabel } from '@/lib/domain/signups'
 import { leaders, type StandingRow } from '@/lib/domain/standings'
-import { orNotFound } from '@/lib/server/pages'
-import { signupDetail, type SignupSession } from '@/lib/server/signups'
+import { signupDetail, signupLink, type SignupSession } from '@/lib/server/signups'
 import { getCtx, getT, requireViewer, siteUrl, trackView } from '@/lib/server/web'
 import { PhaseLabel, SignupActions } from '../SignupActions'
 import { EditSignup } from '../SignupForm'
@@ -33,7 +32,9 @@ export default async function SignupPage({
   const viewer = await requireViewer()
   const ctx = await getCtx()
   const { t } = await getT()
-  const detail = orNotFound(() => signupDetail(ctx, viewer.accountId, signupId))
+  // The link's page handles a sign-up that is gone or belongs to a club the person is not in.
+  if (!signupLink(ctx, viewer.accountId, signupId)?.member) redirect(`/s/${signupId}`)
+  const detail = signupDetail(ctx, viewer.accountId, signupId)
   const { signup, me, sessions, standings, names } = detail
   if (signup.clubId !== clubId) notFound()
   const base = `/c/${clubId}/signups/${signup.id}`

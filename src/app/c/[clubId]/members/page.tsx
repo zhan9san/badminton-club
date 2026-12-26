@@ -7,6 +7,7 @@ import {
 } from '@/app/actions/clubs'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { cx, ui } from '@/components/ui'
+import { dayLabel } from '@/lib/domain/signups'
 import { listJoinRequests, listPlayers, type PlayerListItem } from '@/lib/server/clubs'
 import { orNotFound } from '@/lib/server/pages'
 import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
@@ -36,6 +37,11 @@ export default async function MembersPage({ params }: { params: Promise<{ clubId
               <p className="font-medium">
                 {r.name} <span className="font-normal text-slate-500">· {r.email}</span>
               </p>
+              {r.signup && (
+                <p className="text-sm text-slate-600">
+                  {t('members.wantsSignup', { time: `${dayLabel(r.signup.date, t)} ${r.signup.start}–${r.signup.end}` })}
+                </p>
+              )}
               {r.match && <p className="text-sm text-amber-700">{t('members.sameName', { name: r.match.name })}</p>}
               <div className="mt-3 space-y-3">
                 {r.match && (

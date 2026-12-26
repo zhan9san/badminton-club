@@ -2,10 +2,11 @@ import { randomInt } from 'node:crypto'
 import { isValidEmail, normalizeEmail } from '@/lib/domain/email'
 import { dateTimeIn, isValidTimeZone } from '@/lib/domain/format'
 import { MAX_TITLE_LENGTH, validateName } from '@/lib/domain/names'
-import type { Viewer } from './auth'
+import { linkInvitations, type Viewer } from './auth'
 import type { Ctx } from './context'
 import { all, get, newId, run, tx } from './db'
 import { AppError } from './errors'
+import { signUpFromRequest } from './signupEntries'
 
 export type Role = 'member' | 'admin'
 
@@ -264,6 +265,8 @@ export interface JoinRequestRow {
   decided_by: string | null
   decided_at: number | null
   created_at: number
+  /** The sign-up whose link the request was sent from, if any. */
+  signup_id: string | null
 }
 
 export function clubByJoinCode(ctx: Ctx, code: string): ClubRow | undefined {
@@ -281,17 +284,18 @@ function latestRequest(ctx: Ctx, clubId: string, accountId: string): JoinRequest
 
 export type JoinState = 'member' | 'pending' | 'declined' | 'open'
 
-export function joinPage(ctx: Ctx, accountId: string, code: string) {
-  const club = clubByJoinCode(ctx, code)
-  if (!club) return null
+// Where an account stands with a club, and the name to suggest when it asks to join.
+export function joinState(ctx: Ctx, accountId: string, clubId: string) {
   let state: JoinState = 'open'
   let requestId: string | null = null
-  if (membership(ctx, accountId, club.id)) state = 'member'
+  let requestSignupId: string | null = null
+  if (membership(ctx, accountId, clubId)) state = 'member'
   else {
-    const last = latestRequest(ctx, club.id, accountId)
+    const last = latestRequest(ctx, clubId, accountId)
     if (last?.status === 'pending') {
       state = 'pending'
       requestId = last.id
+      requestSignupId = last.signup_id
     } else if (last?.status === 'declined') state = 'declined'
   }
   // The name used most recently: a request to this club, else a player or request elsewhere.
@@ -303,38 +307,56 @@ export function joinPage(ctx: Ctx, accountId: string, code: string) {
        UNION ALL
        SELECT display_name, updated_at, 0 FROM players WHERE account_id = ?
      ) ORDER BY here DESC, at DESC LIMIT 1`,
-    club.id,
+    clubId,
     accountId,
     accountId,
   )
-  return { club: { id: club.id, name: club.name }, state, requestId, suggestedName: suggestion?.name ?? '' }
+  return { state, requestId, requestSignupId, suggestedName: suggestion?.name ?? '' }
+}
+
+export function joinPage(ctx: Ctx, accountId: string, code: string) {
+  const club = clubByJoinCode(ctx, code)
+  return club ? { club: { id: club.id, name: club.name }, ...joinState(ctx, accountId, club.id) } : null
 }
 
 export function requestToJoin(ctx: Ctx, accountId: string, code: string, nameInput: unknown): string {
-  const name = checkPlayerName(nameInput)
   return tx(ctx.db, () => {
     const club = clubByJoinCode(ctx, code)
     if (!club) throw new AppError('join.invalidLink')
-    if (membership(ctx, accountId, club.id)) throw new AppError('join.alreadyMember')
-    if (latestRequest(ctx, club.id, accountId)?.status === 'pending') throw new AppError('join.alreadyPending')
+    createJoinRequest(ctx, accountId, club.id, nameInput)
+    return club.id
+  })
+}
+
+export function createJoinRequest(
+  ctx: Ctx,
+  accountId: string,
+  clubId: string,
+  nameInput: unknown,
+  signupId: string | null = null,
+) {
+  const name = checkPlayerName(nameInput)
+  tx(ctx.db, () => {
+    if (membership(ctx, accountId, clubId)) throw new AppError('join.alreadyMember')
+    if (latestRequest(ctx, clubId, accountId)?.status === 'pending') throw new AppError('join.alreadyPending')
     const owner = get(
       ctx.db,
       'SELECT 1 FROM players WHERE club_id = ? AND name_key = ? AND active = 1 AND account_id IS NOT NULL',
-      club.id,
+      clubId,
       name.key,
     )
     if (owner) throw new AppError('join.nameTaken', { name: name.name })
-    const id = newId()
     run(
       ctx.db,
-      `INSERT INTO join_requests (id, club_id, account_id, requested_name, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)`,
-      id,
-      club.id,
+      `INSERT INTO join_requests (id, club_id, account_id, requested_name, status, created_at, signup_id)
+       VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
+      newId(),
+      clubId,
       accountId,
       name.name,
       ctx.now,
+      signupId,
     )
-    return club.id
   })
 }
 
@@ -370,10 +392,19 @@ export function pendingRequestCount(ctx: Ctx, clubId: string): number {
 
 export function listJoinRequests(ctx: Ctx, accountId: string, clubId: string) {
   requireAdmin(ctx, accountId, clubId)
-  const requests = all<{ id: string; name: string; email: string; createdAt: number }>(
+  const requests = all<{
+    id: string
+    name: string
+    email: string
+    createdAt: number
+    date: string | null
+    start: string | null
+    end: string | null
+  }>(
     ctx.db,
-    `SELECT r.id, r.requested_name AS name, a.email, r.created_at AS createdAt
-     FROM join_requests r JOIN accounts a ON a.id = r.account_id
+    `SELECT r.id, r.requested_name AS name, a.email, r.created_at AS createdAt,
+       s.date, s.start_time AS start, s.end_time AS end
+     FROM join_requests r JOIN accounts a ON a.id = r.account_id LEFT JOIN signups s ON s.id = r.signup_id
      WHERE r.club_id = ? AND r.status = 'pending' ORDER BY r.created_at`,
     clubId,
   )
@@ -383,10 +414,15 @@ export function listJoinRequests(ctx: Ctx, accountId: string, clubId: string) {
      WHERE club_id = ? AND account_id IS NULL ORDER BY active DESC, display_name COLLATE NOCASE`,
     clubId,
   )
-  return requests.map((request) => {
+  return requests.map(({ date, start, end, ...request }) => {
     const key = request.name.toLowerCase()
     const match = unlinked.find((p) => p.active && p.key === key) ?? null
-    return { ...request, match: match ? { id: match.id, name: match.name } : null, candidates: unlinked }
+    return {
+      ...request,
+      signup: date && start && end ? { date, start, end } : null,
+      match: match ? { id: match.id, name: match.name } : null,
+      candidates: unlinked,
+    }
   })
 }
 
@@ -417,6 +453,7 @@ export function approveAsNewPlayer(ctx: Ctx, accountId: string, requestId: strin
       insertPlayer(ctx, request.club_id, name, { accountId: request.account_id })
     }
     decide(ctx, requestId, accountId, 'approved')
+    signUpFromRequest(ctx, request)
   })
 }
 
@@ -436,6 +473,7 @@ export function approveAsExistingPlayer(ctx: Ctx, accountId: string, requestId: 
       )
     }
     decide(ctx, requestId, accountId, 'approved')
+    signUpFromRequest(ctx, request)
   })
 }
 
@@ -517,6 +555,12 @@ function checkInviteEmail(ctx: Ctx, clubId: string, email: string | null, except
   if (member) throw new AppError('email.alreadyMember')
 }
 
+// An email that already has an account becomes a member at once, without logging in again.
+function linkRegistered(ctx: Ctx, email: string | null) {
+  const account = email ? get<{ id: string; email: string }>(ctx.db, 'SELECT id, email FROM accounts WHERE email = ?', email) : null
+  if (account) linkInvitations(ctx, account)
+}
+
 export function addPlayer(ctx: Ctx, accountId: string, clubId: string, input: { name: unknown; email?: unknown }) {
   const name = checkPlayerName(input.name)
   const email = checkOptionalEmail(input.email)
@@ -524,6 +568,7 @@ export function addPlayer(ctx: Ctx, accountId: string, clubId: string, input: { 
     requireAdmin(ctx, accountId, clubId)
     checkInviteEmail(ctx, clubId, email, null)
     const id = insertPlayer(ctx, clubId, name, { invitedEmail: email })
+    linkRegistered(ctx, email)
     return { id, name: name.name }
   })
 }
@@ -558,6 +603,7 @@ export function setPlayerEmail(ctx: Ctx, accountId: string, playerId: string, em
     if (player.account_id) throw new AppError('player.emailLocked')
     checkInviteEmail(ctx, player.club_id, email, player.id)
     run(ctx.db, 'UPDATE players SET invited_email = ?, updated_at = ? WHERE id = ?', email, ctx.now, playerId)
+    linkRegistered(ctx, email)
   })
 }
 

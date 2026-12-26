@@ -24,7 +24,7 @@ export default async function WelcomePage() {
         <div className={ui.card}>
           <p className="text-lg font-semibold">{t('noClub.title')}</p>
           <p className="mt-1 text-slate-600">{t('noClub.hint')}</p>
-          <Link href="/clubs/new" className={cx(ui.button, ui.primary, 'mt-4 w-full')}>
+          <Link href="/clubs/new" className={cx(ui.button, ui.secondary, 'mt-4 w-full')}>
             {t('noClub.create')}
           </Link>
         </div>

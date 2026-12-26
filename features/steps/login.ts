@@ -134,6 +134,16 @@ When('I log in as {string} with an emailed code', async ({ world }, alias: strin
   await expect(meLink(world.page)).toBeVisible()
 })
 
+// Continues from the login page a link led to, so the app decides where to go afterwards.
+When('I log in as {string} with an emailed code from here', async ({ world }, alias: string) => {
+  const page = world.page
+  await page.getByLabel('Email', { exact: true }).fill(world.email(alias))
+  await submit(page, () => page.getByRole('button', { name: 'Send code', exact: true }).click())
+  await expect(page).toHaveURL(/\/login\/code/)
+  await enterCode(world, world.codeFor(alias))
+  await expect(meLink(page)).toBeVisible()
+})
+
 When('I sign out', async ({ world }) => {
   const page = world.page
   await page.goto('/me')

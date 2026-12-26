@@ -1,6 +1,7 @@
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
+import { PATH_HEADER } from '@/lib/pathHeader'
 import { DEFAULT_LANG, isLang, t, translator, type Lang } from '@/lib/i18n/messages'
 import { resolveViewer, type Viewer } from './auth'
 import { config } from './config'
@@ -58,9 +59,18 @@ export async function trackView(screen: View['screen'], options: Omit<View, 'scr
   }
 }
 
+// The address being opened, without its query (see src/proxy.ts).
+export async function openedPath(): Promise<string> {
+  return (await headers()).get(PATH_HEADER) ?? '/'
+}
+
+// The logged-in person. Anyone else logs in first and then comes back to the page they opened.
 export async function requireViewer(next?: string): Promise<Viewer> {
   const viewer = await getViewer()
-  if (!viewer) redirect(next ? `/login?next=${encodeURIComponent(next)}` : '/login')
+  if (!viewer) {
+    const target = safeNext(next ?? (await openedPath()))
+    redirect(target === '/' ? '/login' : `/login?next=${encodeURIComponent(target)}`)
+  }
   return viewer
 }
 
