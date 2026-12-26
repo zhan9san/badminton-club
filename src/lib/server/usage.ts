@@ -17,6 +17,7 @@ export const SCREENS = {
   signups: 'usage.screen.signups',
   newSignup: 'usage.screen.newSignup',
   signup: 'usage.screen.signup',
+  signupLink: 'usage.screen.signupLink',
   members: 'usage.screen.members',
   player: 'usage.screen.player',
   settings: 'usage.screen.settings',

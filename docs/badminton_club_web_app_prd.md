@@ -70,11 +70,11 @@ a new email creates an account (see Section 5).
 Anyone who is logged in. An account holder can:
 
 - Create a club and become its administrator
-- Request to join a club through its join link
+- Request to join a club through its join link or a sign-up's shared link
 - Manage their own account: email, password and language
 
-An account holder sees nothing of a club except its name until they become a
-member.
+An account holder sees nothing of a club except its name, and the outline of a
+sign-up whose link they have (Section 8), until they become a member.
 
 ### 4.3 Member
 
@@ -211,8 +211,9 @@ club's administrator the next time they log in with that email.
   in the group chat.
 - An administrator can reset the link. The old link stops working
   immediately. Requests already sent are not affected.
-- There is no public directory. The join link is the only way to request to
-  join a club.
+- There is no public directory. People request to join through the join link or
+  through a sign-up's shared link (Section 10.10). Resetting the join link does
+  not affect sign-up links.
 
 ### 6.3 Requesting to Join
 
@@ -235,6 +236,9 @@ club's administrator the next time they log in with that email.
   again.
 - If an administrator has already added a player with the person's email, the
   person becomes a member as soon as they log in. No request is needed.
+- A request sent from a sign-up's shared link also asks to be put on that
+  sign-up. If the person already has a pending request for the club without a
+  sign-up, they can add the sign-up to it with `Sign me up too`.
 
 ### 6.4 Handling Join Requests
 
@@ -250,6 +254,12 @@ address and when it was sent. The administrator chooses one of:
   requested name matches such a player, this option is shown first.
 - `Decline`.
 
+A request sent from a sign-up's shared link also shows
+`Wants to sign up: Wed 2026-12-23 19:00–21:00`. Approving it, either way, puts
+the person on that sign-up's list, or on its waiting list when the list is
+full. If its deadline has passed by then, or it was deleted, they only join
+the club. A player who is already on the sign-up keeps their place.
+
 No email is sent. The person sees the result the next time they open the app.
 
 ### 6.5 Adding Players Directly
@@ -261,7 +271,9 @@ An administrator adds a player by name, with an optional email address.
   other player.
 - With an email, the player is shown as `Invited`. When an account with that
   email logs in, it is linked to that player and becomes a member without a
-  request.
+  request. If the email already has an account, it is linked at once: the
+  person does not have to log in again. A request they had pending counts as
+  approved.
 - An email can be invited to only one player per club.
 - An administrator can add, change or clear the email of a player who has no
   account yet. Once an account is linked, the email belongs to the account and
@@ -323,7 +335,9 @@ existing player.
   The platform owner also sees the emails of accounts in `Usage`'s page log
   (Section 16.4).
 - An account holder who is not a member of a club, including one with a
-  pending or declined request, sees only that club's name.
+  pending or declined request, sees only that club's name. With a sign-up's
+  link, they also see its date, time, venue, deadline and how many have signed
+  up, but no player names.
 - Only administrators may create, edit, delete or score sessions; open,
   change or delete sign-ups and add or remove other players on them; add,
   rename, deactivate, merge or remove players; handle join requests; manage
@@ -552,7 +566,8 @@ the group chat.
 
 1. A member opens the sign-up from Home, or from its link shared in the
    group chat. Someone who is not logged in logs in first and then sees the
-   sign-up. Someone who is not a member sees only the club's name (Section 8).
+   sign-up. Someone who is not a member can ask to join and sign up in one
+   step, as described below.
 2. The member taps `Sign Up`. If a spot is free, their player is added to the
    list. If the list is full, the button is `Join Waiting List` instead, and
    their player is added to the end of the waiting list.
@@ -563,6 +578,19 @@ the group chat.
    waiting list moves up at once. Nobody is notified: members see the change
    the next time they open the app, and anyone can share the new list in the
    group chat with `Copy for WeChat`.
+
+Someone who is not a member, such as a new person in the group chat:
+
+1. They open the link and log in. The page shows the sign-up without player
+   names (Section 8) and asks what name the club knows them by.
+2. They tap `Request to join and sign up`. The page now says they are waiting
+   for an administrator, and offers `Cancel request`.
+3. When an administrator approves (Section 6.4), they are a member and on the
+   sign-up. The link then opens the sign-up itself.
+
+After the deadline the button is `Request to join`, for the club only. The
+sign-up page's own address, copied from the browser or shared with WeChat's
+menu, works the same way as the short link.
 
 Rules:
 
@@ -774,7 +802,8 @@ Shown when the account belongs to no club.
 
 ```text
 You're not in a club yet.
-Ask a club admin for the club's join link.
+Open the sign-up link shared in your group chat, or ask a club admin
+for the club's join link.
 [ Create a club ]
 
 Waiting for approval:
@@ -1075,7 +1104,9 @@ session started from a sign-up, and opens that sign-up.
 
 ```text
 Join requests
-Kevin · kevin@example.com · matches "Kevin"
+Kevin · kevin@example.com
+Wants to sign up: Wed 2026-12-23 19:00–21:00
+matches "Kevin"
 [ Approve as Kevin ] [ Approve as new player ]
 [ Decline ]
 
@@ -1271,6 +1302,35 @@ Waiting list:
 🏸🏸🏸🏸🏸🏸
 Sign up: https://bm.xiti.fyi/…
 ```
+
+What someone who is not a member sees from the link:
+
+```text
+Wednesday Badminton
+[ Wed ]  19:00–21:00                         Open
+[ 23  ]  City Sports Hall
+[ Dec ]  Sign-up closes 2026-12-23 17:00
+Signed up 5/8                            ■■■■■□□□
+
+To sign up, join Wednesday Badminton first.
+An admin checks your request.
+What name does the club know you by?
+[ Kevin ]
+[ Request to join and sign up ]
+```
+
+After sending the request:
+
+```text
+Waiting for an admin of Wednesday Badminton to approve.
+You will be signed up as soon as they approve, if sign-up is
+still open.
+[ Cancel request ]
+```
+
+- When the list is full, the text adds that they would go on the waiting list.
+- After a declined request, the page says so and a new one can be sent.
+- A link to a deleted sign-up says `This sign-up no longer exists.`
 
 ### 11.17 Usage (Platform Owner)
 
@@ -1489,7 +1549,9 @@ open.
   the account, the screen (such as `Club Home` or `Session Detail`, plus the
   tab when the screen has tabs, such as `Sign-up · Standings`), the club when
   the screen belongs to one, and the time. A screen opened through a club's
-  join link belongs to that club.
+  join link belongs to that club. Someone who is not a member opening a
+  sign-up's link is recorded as `Shared Sign-up Link`, so the owner can see
+  who has not joined yet.
 - Opening the same screen and tab of the same club again within one minute is
   recorded once, so reloads do not count twice.
 - Only which screen was opened is recorded, not what it showed, such as which
@@ -1555,9 +1617,9 @@ These are logical records; exact names may differ in implementation.
 - **Player**: club, display name, active flag, linked account (optional),
   invited email (only while no account is linked), role (`member` or `admin`,
   only when an account is linked), created and updated times.
-- **Join request**: club, account, requested name, status (`pending`,
-  `approved`, `declined` or `cancelled`), the administrator who decided, and
-  when.
+- **Join request**: club, account, the sign-up it was sent from (optional),
+  requested name, status (`pending`, `approved`, `declined` or `cancelled`),
+  the administrator who decided, and when.
 - **Session**: club, title, date, player list, format, status (`waiting` for
   up next, `active` or `completed`), current match number, the sign-up it
   belongs to (optional), the line of sessions it is played in one after
@@ -1803,15 +1865,15 @@ catches pull requests that pass alone but break together.
   with at most 5 clubs per account.
 - [ ] The platform owner can create a club and name its first administrator
   by email.
-- [ ] Opening a join link lets a logged-in user request to join; the link is
-  the only way to request.
+- [ ] Opening a join link or a sign-up's link lets a logged-in user request to
+  join; there is no other way to request.
 - [ ] Resetting a join link makes the old link stop working.
 - [ ] A join request asking for the name of a member who has an account is
   refused.
 - [ ] An administrator can approve a request as a new player, approve it as an
   existing player without an account, or decline it.
 - [ ] A player added with an email becomes linked as soon as that email logs
-  in, without a request.
+  in, without a request, or at once if the email already has an account.
 - [ ] A member can leave, and an administrator can remove a member; the player
   and its history remain.
 - [ ] One account can belong to several clubs and switch between them.
@@ -1836,7 +1898,8 @@ catches pull requests that pass alone but break together.
 - [ ] A member can see every session, match, score and standings table of
   their club.
 - [ ] An account holder cannot see anything of a club they are not a member
-  of, except its name.
+  of, except its name and, with a sign-up's link, that sign-up's details
+  without player names.
 - [ ] No data from one club appears in another club.
 - [ ] Only administrators see email addresses.
 - [ ] `My Matches` and `My History` show only the user's own player.
@@ -1924,6 +1987,12 @@ catches pull requests that pass alone but break together.
   waiting list; adding spots moves the waiting list up.
 - [ ] A player who leaves, is removed or is deactivated is taken off
   sign-ups whose start time has not passed.
+- [ ] Someone who is not a member can ask to join and sign up in one step from
+  the sign-up's link or its page's own address, and never sees
+  `Page not found` there.
+- [ ] Approving that request puts them on the list, or on the waiting list when
+  it is full; after the deadline they only join the club.
+- [ ] Someone who logs in from either address comes back to that sign-up.
 - [ ] Two members signing up for the last spot at once: one gets it and the
   other is on the waiting list.
 - [ ] `Copy for WeChat` copies the sign-up, its list, its waiting list and its

@@ -334,10 +334,51 @@ Feature: Sign-ups
     When I open the shared link of sign-up "Thu"
     Then I see the login page
 
-  Scenario: Someone outside the club sees only the club's name from the shared link
+  Scenario: A newcomer asks to join from the shared link and is signed up once approved
     Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
     And an account "Lily"
     And I am logged in as "Lily"
     When I open the shared link of sign-up "Thu"
-    Then I see "This sign-up is for members of Wed."
-    And I do not see "Signed up"
+    Then I see "Wed"
+    And I see "Signed up 0/5"
+    When I fill "What name does the club know you by?" with "Lily"
+    And I click "Request to join and sign up"
+    Then I see "Waiting for an admin of Wed to approve."
+    When I am logged in as "Jack"
+    And I open the members page of club "Wed"
+    Then I see "Wants to sign up:"
+    When I click "Approve as new player"
+    Then I see "No pending requests."
+    When I am logged in as "Lily"
+    And I open the shared link of sign-up "Thu"
+    Then I see "You're signed up"
+    And the sign-up list is "Lily"
+
+  Scenario: A newcomer sees no names, also when the page's own address was shared
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And the players "Wang" signed up for "Thu"
+    When I open the sign-up "Thu"
+    Then I see the login page
+    When I log in as "Lily" with an emailed code from here
+    Then I see "Signed up 1/5"
+    And I do not see "Wang"
+    And I do not see "Page not found"
+    And I see "To sign up, join Wed first."
+
+  Scenario: A member who logs in from the page's own address comes back to the sign-up
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    When I open the sign-up "Thu"
+    And I log in as "Amy" with an emailed code from here
+    Then I see "Signed up 0/5"
+
+  Scenario: After the deadline the shared link still lets a newcomer ask to join the club
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And an account "Lily"
+    And I am logged in as "Lily"
+    And the time is "18:00" on the day of sign-up "Thu"
+    When I open the shared link of sign-up "Thu"
+    Then I see "Sign-up is closed, but you can still ask to join Wed."
+    And I do not see a "Request to join and sign up" button
+    When I fill "What name does the club know you by?" with "Lily"
+    And I click "Request to join"
+    Then I see "Waiting for an admin of Wed to approve."

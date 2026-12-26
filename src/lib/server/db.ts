@@ -224,6 +224,10 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX daily_activity_day ON daily_activity(day);
   `,
+  // A join request sent from a sign-up's shared link: approving it also signs the person up.
+  `
+  ALTER TABLE join_requests ADD COLUMN signup_id TEXT REFERENCES signups(id) ON DELETE SET NULL;
+  `,
 ]
 
 export function openDb(path: string): Db {

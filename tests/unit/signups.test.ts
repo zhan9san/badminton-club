@@ -9,7 +9,17 @@ import {
   splitList,
 } from '@/lib/domain/signups'
 import { translator } from '@/lib/i18n/messages'
-import { leaveClub, mergePlayers, setPlayerActive } from '@/lib/server/clubs'
+import {
+  approveAsExistingPlayer,
+  approveAsNewPlayer,
+  clubById,
+  leaveClub,
+  listJoinRequests,
+  mergePlayers,
+  requestToJoin,
+  setPlayerActive,
+  setPlayerEmail,
+} from '@/lib/server/clubs'
 import type { Ctx } from '@/lib/server/context'
 import { all, get } from '@/lib/server/db'
 import { AppError } from '@/lib/server/errors'
@@ -24,6 +34,7 @@ import {
   homeSignups,
   listSignups,
   removeFromSignup,
+  requestFromSignup,
   signUp,
   signupDefaults,
   signupDetail,
@@ -307,9 +318,103 @@ describe('sign-ups', () => {
     const { signupId, members } = setup(ctx)
     const outsider = makeAccount(ctx, 'outsider@example.test')
     expect(code(() => signupDetail(ctx, outsider.accountId, signupId))).not.toBe('no error')
-    expect(signupLink(ctx, outsider.accountId, signupId)).toMatchObject({ clubName: 'Club', member: false })
+    expect(signupLink(ctx, outsider.accountId, signupId)).toMatchObject({ club: { name: 'Club' }, member: false, state: 'open', signup: { count: 0 } })
+    expect(JSON.stringify(signupLink(ctx, outsider.accountId, signupId))).not.toContain('Amy')
     expect(signupLink(ctx, members.Amy.viewer.accountId, signupId)).toMatchObject({ member: true })
     expect(signupLink(ctx, outsider.accountId, 'missing')).toBeNull()
+  })
+})
+
+describe('asking to join from a shared sign-up', () => {
+  const pending = (ctx: Ctx, club: ReturnType<typeof setup>) => listJoinRequests(ctx, club.admin.accountId, club.clubId)
+
+  function newcomer(ctx: Ctx) {
+    return makeAccount(ctx, 'newcomer@example.test').accountId
+  }
+
+  test('approving the request as an existing player also signs them up', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const account = newcomer(ctx)
+    requestFromSignup(ctx, account, club.signupId, 'Wang')
+    expect(signupLink(ctx, account, club.signupId)).toMatchObject({ state: 'pending', wants: 'this' })
+    const [request] = pending(ctx, club)
+    expect(request).toMatchObject({ name: 'Wang', signup: { date: '2026-12-16', start: '19:00', end: '21:00' }, match: { name: 'Wang' } })
+    expect(names(ctx, club.admin.accountId, club.signupId).list).toEqual([])
+    approveAsExistingPlayer(ctx, club.admin.accountId, request.id, club.ids.Wang)
+    expect(names(ctx, account, club.signupId).list).toEqual(['Wang'])
+  })
+
+  test('a player an administrator already put on the list keeps their place', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const account = newcomer(ctx)
+    addToSignup(ctx, club.admin.accountId, club.signupId, club.ids.Wang)
+    addToSignup(ctx, club.admin.accountId, club.signupId, club.ids.Zhe)
+    requestFromSignup(ctx, account, club.signupId, 'Wang')
+    approveAsExistingPlayer(ctx, club.admin.accountId, pending(ctx, club)[0].id, club.ids.Wang)
+    expect(names(ctx, account, club.signupId).list).toEqual(['Wang', 'Zhe'])
+  })
+
+  test('approving goes to the waiting list when the list is full', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const account = newcomer(ctx)
+    for (const name of ['Amy', 'Kevin', 'Tony', 'Lily', 'Ming']) signUp(ctx, club.members[name].viewer.accountId, club.signupId)
+    requestFromSignup(ctx, account, club.signupId, 'Nora')
+    approveAsNewPlayer(ctx, club.admin.accountId, pending(ctx, club)[0].id, 'Nora')
+    expect(names(ctx, account, club.signupId).waiting).toEqual(['Nora'])
+  })
+
+  test('approving after the deadline, or after the sign-up is deleted, only joins the club', () => {
+    for (const change of ['late', 'deleted']) {
+      const ctx = testCtx()
+      const club = setup(ctx)
+      const account = newcomer(ctx)
+      requestFromSignup(ctx, account, club.signupId, 'Nora')
+      const [request] = pending(ctx, club)
+      const later = change === 'late' ? { ...ctx, now: ctx.now + 22 * HOUR } : ctx
+      if (change === 'deleted') deleteSignup(ctx, club.admin.accountId, club.signupId)
+      approveAsNewPlayer(later, club.admin.accountId, request.id, 'Nora')
+      expect(listSignups(later, account, club.clubId, 1).signups.flatMap((s) => s.list)).toEqual([])
+    }
+  })
+
+  test('asking after the deadline asks only to join the club', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const account = newcomer(ctx)
+    const later = { ...ctx, now: ctx.now + 22 * HOUR }
+    requestFromSignup(later, account, club.signupId, 'Nora')
+    expect(pending(later, club)[0].signup).toBeNull()
+  })
+
+  test('a request sent through the join link can have the sign-up added', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const account = newcomer(ctx)
+    requestToJoin(ctx, account, clubById(ctx, club.clubId)!.join_code, 'Nora')
+    expect(signupLink(ctx, account, club.signupId)).toMatchObject({ state: 'pending', wants: 'club' })
+    requestFromSignup(ctx, account, club.signupId, '')
+    expect(pending(ctx, club)).toHaveLength(1)
+    expect(signupLink(ctx, account, club.signupId)).toMatchObject({ wants: 'this' })
+  })
+
+  test("the name of a member with an account is refused, and members can't ask", () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    expect(code(() => requestFromSignup(ctx, newcomer(ctx), club.signupId, 'Amy'))).toBe('join.nameTaken')
+    expect(code(() => requestFromSignup(ctx, club.members.Amy.viewer.accountId, club.signupId, 'Amy'))).toBe('join.alreadyMember')
+  })
+
+  test('saving the email of someone already registered links them at once, with their request', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const account = newcomer(ctx)
+    requestFromSignup(ctx, account, club.signupId, 'Nora')
+    setPlayerEmail(ctx, club.admin.accountId, club.ids.Wang, 'newcomer@example.test')
+    expect(names(ctx, account, club.signupId).list).toEqual(['Wang'])
+    expect(pending(ctx, club)).toEqual([])
   })
 })
 

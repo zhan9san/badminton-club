@@ -6,6 +6,7 @@ import { all, get, newId, run, tx } from './db'
 import { AppError } from './errors'
 import { verifyHumanCheck } from './humanCheck'
 import { sendMail } from './mail'
+import { signUpFromRequest } from './signupEntries'
 
 export const CODE_TTL = 10 * MINUTE
 export const RESEND_WAIT = MINUTE
@@ -408,13 +409,15 @@ export function linkInvitations(ctx: Ctx, account: { id: string; email: string }
         ctx.now,
         invite.id,
       )
-      run(
+      const request = get<{ id: string; club_id: string; account_id: string; signup_id: string | null }>(
         ctx.db,
-        `UPDATE join_requests SET status = 'approved', decided_at = ? WHERE club_id = ? AND account_id = ? AND status = 'pending'`,
-        ctx.now,
+        `SELECT id, club_id, account_id, signup_id FROM join_requests WHERE club_id = ? AND account_id = ? AND status = 'pending'`,
         invite.club_id,
         account.id,
       )
+      if (!request) return
+      run(ctx.db, `UPDATE join_requests SET status = 'approved', decided_at = ? WHERE id = ?`, ctx.now, request.id)
+      signUpFromRequest(ctx, request)
     })
   }
 }
