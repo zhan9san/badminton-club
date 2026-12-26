@@ -5,6 +5,29 @@ When('I open the usage page', async ({ world }) => {
   await world.page.goto('/platform/usage')
 })
 
+When('I open the users page', async ({ world }) => {
+  await world.page.goto('/platform/users')
+})
+
+// The site has everyone's accounts from every scenario, so each looks up its own people.
+When('I search the users for {string}', async ({ world }, alias: string) => {
+  await world.page.getByLabel('Search name or email').fill(world.email(alias))
+  await world.page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(world.page).toHaveURL(/[?&]q=/)
+})
+
+Then('the only user shown is {string} with {string}', async ({ world }, alias: string, text: string) => {
+  const rows = world.page.getByTestId('user')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText(world.email(alias))
+  await expect(rows).toContainText(text)
+})
+
+When('I open the page views of the user {string}', async ({ world }, alias: string) => {
+  await world.page.getByTestId('user').filter({ hasText: world.email(alias) }).getByRole('link').click()
+  await expect(world.page.getByTestId('usage-filter')).toContainText(world.email(alias))
+})
+
 When('I open the usage page of club {string}', async ({ world }, club: string) => {
   await world.page.goto(`/platform/usage?club=${world.club(club).id}`)
 })

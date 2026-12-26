@@ -115,12 +115,13 @@ app. This is not a club role. The platform owner can:
 
 - Create a club and name its first administrator
 - See the list of all clubs with their administrators and member counts
+- See everyone who has registered, with their clubs (Section 11.19)
 - See how the site is used: usage numbers and which screens each account
   opened, and when (Section 16)
 
 The platform owner cannot see a club's sessions, players or scores unless they
-are also a member of that club. `Usage` shows only who opened which screen,
-and when.
+are also a member of that club. `Users` shows the names account holders use in
+their clubs, and `Usage` only who opened which screen, and when.
 
 ## 5. Accounts and Login
 
@@ -332,8 +333,8 @@ existing player.
   club.
 - Members see player names only. Email addresses are visible only to the
   club's administrators, and administrators' emails to the platform owner.
-  The platform owner also sees the emails of accounts in `Usage`'s page log
-  (Section 16.4).
+  The platform owner also sees the emails of accounts in `Users` and in
+  `Usage`'s page log (Section 16.4).
 - An account holder who is not a member of a club, including one with a
   pending or declined request, sees only that club's name. With a sign-up's
   link, they also see its date, time, venue, deadline and how many have signed
@@ -1158,7 +1159,7 @@ We record which pages you open to see how the site is used. ...
 ### 11.14 Platform (Platform Owner)
 
 ```text
-Platform                               [ Usage ]
+Platform                     [ Users ] [ Usage ]
 Clubs
 Wednesday Badminton   Admins: Jack   Members: 8
 Sunday Smash          Admins: Amy    Members: 6
@@ -1410,6 +1411,47 @@ Account
 - Before the user is in any club, Me shows only the email address, `Account`,
   `Language`, `Platform` for the platform owner, and `Sign out`.
 
+### 11.19 Users (Platform Owner)
+
+Opened from `Platform`. It shows who has registered and which clubs they are
+in, so the owner notices people who got stuck before joining one.
+
+```text
+Users                                 8 registered
+[ Search name or email                    ] [ 🔍 ]
+[ All 8 ] [ Not in a club 1 ] [ Waiting 1 ]
+
+(N)  new@example.com
+     [Not in a club]
+     Opened a shared sign-up of Wednesday Badminton
+     Joined 2026-12-21 · Last seen 2026-12-26
+(K)  Kevin
+     kevin@example.com
+     [Waiting]
+     Asked to join Wednesday Badminton, 2026-12-26
+     Joined 2026-12-26 · Last seen 2026-12-26
+(A)  Amy
+     amy@example.com
+     Wednesday Badminton (admin) · Sunday Smash
+     Joined 2026-12-15 · Last seen 2026-12-26
+```
+
+- `Not in a club`: in no club, with no request waiting. It also says which
+  club's shared sign-up they opened last, or that their last request was
+  declined.
+- `Waiting`: has asked to join a club and no administrator has decided yet,
+  also when they are already in another club.
+- People not in a club come first, then those waiting, then everyone else;
+  within each, whoever used the app last is first. 50 per page.
+- The name is the one their clubs know them by, or the one they last asked to
+  join with. An account has no name of its own, so without either only the
+  email shows.
+- Search finds part of a name or email, within the chosen filter.
+- Tapping a person opens the page log in `Usage` for that account.
+- The page only shows people. Members are managed by each club's
+  administrators, who do not see this page. Dates are in the platform time
+  zone.
+
 ## 12. Schedule Requirements
 
 The schedule is generated before it is confirmed.
@@ -1570,7 +1612,8 @@ open.
 
 - Page views are kept for 90 days and daily activity for 13 months. Older
   records are removed automatically every day.
-- Usage data appears only on `Usage`. It cannot be exported or downloaded.
+- Usage data appears only on `Usage`, and on `Users` as the day someone was
+  last seen and the shared sign-up they opened. It cannot be exported or downloaded.
 - Nightly backups contain usage data like all other data (Section 19.1).
 
 ### 16.3 Telling Users
@@ -1584,8 +1627,8 @@ owner can see it, and it is kept for 90 days.
 
 ### 16.4 Who Can See It
 
-- Only the platform owner can open `Usage`, from `Platform`. Anyone else who
-  opens its address gets the not-found page.
+- Only the platform owner can open `Usage` and `Users`, from `Platform`. Anyone
+  else who opens their address gets the not-found page.
 - Club administrators and members cannot see usage data, not even their own
   or their club's.
 - `Usage` shows the email of each account in the page log, and its player
@@ -2085,6 +2128,9 @@ catches pull requests that pass alone but break together.
   scores recorded in the last 30 days, and the day it was last used.
 - [ ] The page log is newest first, 50 per page, and can be filtered by
   account or club; it never shows what a page contained.
+- [ ] `Users` lists every account with its clubs and roles, people in no club
+  first, then those waiting for approval; it can be searched and filtered, and
+  only the platform owner can open it.
 - [ ] Page views older than 90 days and daily activity older than 13 months
   are removed.
 - [ ] The login screen and `Account` tell users which pages they open is
