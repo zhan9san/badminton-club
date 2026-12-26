@@ -2,7 +2,7 @@ import { todayIn } from '@/lib/domain/format'
 import type { Viewer } from './auth'
 import type { Role } from './clubs'
 import type { Ctx } from './context'
-import { all } from './db'
+import { all, get } from './db'
 import { AppError } from './errors'
 
 // stuck: in no club and not waiting for one. waiting: has asked to join a club.
@@ -17,7 +17,7 @@ export interface UserItem {
   status: UserStatus
   clubs: { id: string; name: string; role: Role }[]
   /** Clubs they asked to join and are waiting for, oldest first. */
-  waiting: { club: string; date: string }[]
+  waiting: { clubId: string; club: string; date: string }[]
   /** While stuck: the club that declined their last request. */
   declinedBy: string | null
   /** While stuck: the club of the shared sign-up they opened last. */
@@ -39,9 +39,22 @@ function byAccount<T extends { account_id: string }>(rows: T[]): Map<string, T[]
   return groups
 }
 
+// The numbers on Platform's tabs.
+export function platformCounts(ctx: Ctx, viewer: Viewer) {
+  if (!viewer.isOwner) throw new AppError('auth.ownerOnly')
+  return get<{ users: number; clubs: number }>(
+    ctx.db,
+    'SELECT (SELECT COUNT(*) FROM accounts) AS users, (SELECT COUNT(*) FROM clubs) AS clubs',
+  )!
+}
+
 // Everyone with an account, for the platform owner: people who may need help first, then
 // whoever used the app last.
-export function platformUsers(ctx: Ctx, viewer: Viewer, options: { filter?: unknown; search?: unknown; page?: number } = {}) {
+export function platformUsers(
+  ctx: Ctx,
+  viewer: Viewer,
+  options: { filter?: unknown; clubId?: unknown; search?: unknown; page?: number } = {},
+) {
   if (!viewer.isOwner) throw new AppError('auth.ownerOnly')
   const day = (at: number) => todayIn(ctx.config.platformTimeZone, at)
   const accounts = all<{ id: string; email: string; created_at: number; seen: number; active_day: string | null }>(
@@ -62,9 +75,9 @@ export function platformUsers(ctx: Ctx, viewer: Viewer, options: { filter?: unkn
     ),
   )
   const requests = byAccount(
-    all<{ account_id: string; name: string; status: string; club: string; created_at: number }>(
+    all<{ account_id: string; name: string; status: string; club_id: string; club: string; created_at: number }>(
       ctx.db,
-      `SELECT r.account_id, r.requested_name AS name, r.status, c.name AS club, r.created_at
+      `SELECT r.account_id, r.requested_name AS name, r.status, r.club_id, c.name AS club, r.created_at
        FROM join_requests r JOIN clubs c ON c.id = r.club_id ORDER BY r.created_at, r.rowid`,
     ),
   )
@@ -91,7 +104,7 @@ export function platformUsers(ctx: Ctx, viewer: Viewer, options: { filter?: unkn
         names,
         status,
         clubs: mine.map((p) => ({ id: p.club_id, name: p.club, role: p.role })),
-        waiting: waiting.map((r) => ({ club: r.club, date: day(r.created_at) })),
+        waiting: waiting.map((r) => ({ clubId: r.club_id, club: r.club, date: day(r.created_at) })),
         declinedBy: status === 'stuck' && last?.status === 'declined' ? last.club : null,
         openedSignupOf: status === 'stuck' ? (opened.get(account.id) ?? null) : null,
         joined: day(account.created_at),
@@ -102,12 +115,18 @@ export function platformUsers(ctx: Ctx, viewer: Viewer, options: { filter?: unkn
     .sort((a, b) => ORDER[a.item.status] - ORDER[b.item.status] || b.seen - a.seen)
     .map(({ item }) => item)
 
+  // One club's people: its members and those waiting to join it.
+  const club =
+    typeof options.clubId === 'string'
+      ? (get<{ id: string; name: string }>(ctx.db, 'SELECT id, name FROM clubs WHERE id = ?', options.clubId) ?? null)
+      : null
   const filter: UserFilter = options.filter === 'stuck' || options.filter === 'waiting' ? options.filter : 'all'
   const search = typeof options.search === 'string' ? options.search.trim() : ''
   const text = search.toLowerCase()
   const found = users.filter(
     (u) =>
       (filter === 'all' || u.status === filter) &&
+      (!club || u.clubs.some((c) => c.id === club.id) || u.waiting.some((r) => r.clubId === club.id)) &&
       [u.email, ...u.names].some((value) => value.toLowerCase().includes(text)),
   )
   const pages = Math.max(1, Math.ceil(found.length / USERS_PAGE_SIZE))
@@ -120,6 +139,7 @@ export function platformUsers(ctx: Ctx, viewer: Viewer, options: { filter?: unkn
       waiting: users.filter((u) => u.status === 'waiting').length,
     },
     filter,
+    club,
     search,
     page,
     pages,

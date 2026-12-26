@@ -26,11 +26,15 @@ Feature: Clubs and membership
   Scenario: The platform owner creates a club and names its first admin by email
     Given I am logged in as the platform owner
     When I open the platform page
+    And I open the "Clubs" tab
+    And I click "Create club"
     And I fill "Club name" with "Owner Club"
     And I fill "First admin's name" with "Lily"
     And I fill "First admin's email" with the email of "Lily"
     And I click "Create club"
     Then I see "Club created."
+    And the "Clubs" tab is open
+    And I see "Waiting for Lily"
     When I log in as "Lily" with an emailed code
     Then I am on the home page of "Owner Club"
     When I tap "Me" in the tab bar

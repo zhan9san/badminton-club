@@ -224,14 +224,19 @@ export function platformClubs(ctx: Ctx, viewer: Viewer) {
        (SELECT COUNT(*) FROM players p WHERE p.club_id = c.id AND p.account_id IS NOT NULL) AS members
      FROM clubs c ORDER BY c.created_at DESC`,
   )
-  const admins = all<{ club_id: string; name: string; email: string | null }>(
+  const admins = all<{ club_id: string; name: string; email: string | null; account_id: string | null }>(
     ctx.db,
-    `SELECT p.club_id, p.display_name AS name, COALESCE(a.email, p.invited_email) AS email
+    `SELECT p.club_id, p.display_name AS name, p.account_id, COALESCE(a.email, p.invited_email) AS email
      FROM players p LEFT JOIN accounts a ON a.id = p.account_id
      WHERE p.role = 'admin' AND (p.account_id IS NOT NULL OR p.invited_email IS NOT NULL)
      ORDER BY p.display_name`,
   )
-  return clubs.map((club) => ({ ...club, admins: admins.filter((a) => a.club_id === club.id) }))
+  return clubs.map((club) => ({
+    ...club,
+    admins: admins
+      .filter((a) => a.club_id === club.id)
+      .map(({ name, email, account_id }) => ({ name, email, joined: account_id !== null })),
+  }))
 }
 
 export function updateClub(ctx: Ctx, accountId: string, clubId: string, input: { name: unknown; timeZone: unknown }) {

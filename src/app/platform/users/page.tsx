@@ -1,7 +1,8 @@
-import { Search } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Avatar } from '@/components/Avatar'
+import { PlatformHeader } from '@/components/PlatformHeader'
 import { TopBar } from '@/components/TopBar'
 import { cx, ui } from '@/components/ui'
 import { platformUsers, type UserFilter, type UserItem } from '@/lib/server/users'
@@ -12,20 +13,22 @@ const FILTERS: UserFilter[] = ['all', 'stuck', 'waiting']
 export default async function UsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; show?: string; page?: string }>
+  searchParams: Promise<{ q?: string; show?: string; club?: string; page?: string }>
 }) {
   const viewer = await requireViewer('/platform/users')
   if (!viewer.isOwner) notFound()
   const { t } = await getT()
   const query = await searchParams
-  const { users, counts, filter, search, page, pages } = platformUsers(await getCtx(), viewer, {
+  const { users, counts, filter, club, search, page, pages } = platformUsers(await getCtx(), viewer, {
     filter: query.show,
+    clubId: query.club,
     search: query.q,
     page: Number(query.page) || 1,
   })
   const link = (show: UserFilter, toPage = 1) => {
     const params = new URLSearchParams()
     if (show !== 'all') params.set('show', show)
+    if (club) params.set('club', club.id)
     if (search) params.set('q', search)
     if (toPage > 1) params.set('page', String(toPage))
     return params.size ? `/platform/users?${params}` : '/platform/users'
@@ -44,16 +47,11 @@ export default async function UsersPage({
     <>
       <TopBar />
       <main className={ui.page}>
-        <Link href="/platform" className={cx(ui.link, 'text-sm')}>
-          ‹ {t('platform.title')}
-        </Link>
-        <div className="mt-2 mb-4 flex items-baseline justify-between gap-2">
-          <h1 className="text-xl font-semibold">{t('users.title')}</h1>
-          <span className={ui.muted}>{t('users.registered', { count: counts.all })}</span>
-        </div>
+        <PlatformHeader viewer={viewer} tab="users" />
 
-        <form action="/platform/users" className="flex gap-2">
+        <form action="/platform/users" className="mt-4 flex gap-2">
           {filter !== 'all' && <input type="hidden" name="show" value={filter} />}
+          {club && <input type="hidden" name="club" value={club.id} />}
           <input
             type="search"
             name="q"
@@ -67,7 +65,17 @@ export default async function UsersPage({
           </button>
         </form>
         <nav className="mt-3 mb-4 flex flex-wrap gap-2" data-testid="user-filters">
-          {FILTERS.map((show) => (
+          {club && (
+            <Link
+              href="/platform/users"
+              aria-label={t('users.allClubs', { club: club.name })}
+              className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full bg-emerald-600 px-3 text-sm font-medium text-white"
+            >
+              <span className="truncate">{club.name}</span>
+              <X aria-hidden className="size-4 shrink-0" />
+            </Link>
+          )}
+          {!club && FILTERS.map((show) => (
             <Link
               key={show}
               href={link(show)}

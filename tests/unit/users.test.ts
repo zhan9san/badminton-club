@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { approveAsNewPlayer, clubById, declineRequest, listJoinRequests, requestToJoin } from '@/lib/server/clubs'
 import { DAY } from '@/lib/server/context'
 import { recordView } from '@/lib/server/usage'
-import { platformUsers, USERS_PAGE_SIZE } from '@/lib/server/users'
+import { platformCounts, platformUsers, USERS_PAGE_SIZE } from '@/lib/server/users'
 import { makeAccount, makeClub, makeMember, testCtx } from './helpers'
 
 function setup() {
@@ -27,7 +27,7 @@ test('someone goes from no club to waiting, declined and member', () => {
   expect(find('lily@').openedSignupOf).toBe('Club')
 
   requestToJoin(ctx, lily.accountId, code, 'Lily')
-  expect(find('lily@')).toMatchObject({ names: ['Lily'], status: 'waiting', waiting: [{ club: 'Club', date: '2026-12-15' }], openedSignupOf: null })
+  expect(find('lily@')).toMatchObject({ names: ['Lily'], status: 'waiting', waiting: [{ clubId: club.clubId, club: 'Club', date: '2026-12-15' }], openedSignupOf: null })
   const pending = () => listJoinRequests(ctx, club.admin.accountId, club.clubId)[0].id
   declineRequest(ctx, club.admin.accountId, pending())
   expect(find('lily@')).toMatchObject({ status: 'stuck', declinedBy: 'Club' })
@@ -50,6 +50,19 @@ test('people without a club come first, then waiting ones, then whoever was seen
   expect(result.counts).toEqual({ all: 4, stuck: 1, waiting: 1 })
   expect(platformUsers(later, owner, { filter: 'waiting' }).users.map((u) => u.email)).toEqual([nora.email])
   expect(platformUsers(later, owner, { search: ' JACK ' }).users.map((u) => u.email)).toEqual([club.admin.email])
+})
+
+test("a club's people are its members and those waiting to join it", () => {
+  const { ctx, owner, club, code } = setup()
+  const other = makeClub(ctx)
+  const nora = makeAccount(ctx, 'nora@example.test')
+  requestToJoin(ctx, nora.accountId, code, 'Nora')
+  const result = platformUsers(ctx, owner, { clubId: club.clubId })
+  expect(result.club).toEqual({ id: club.clubId, name: 'Club' })
+  expect(result.users.map((u) => u.email)).toEqual([nora.email, club.admin.email])
+  expect(platformUsers(ctx, owner, { clubId: other.clubId }).users.map((u) => u.email)).toEqual([other.admin.email])
+  expect(platformCounts(ctx, owner)).toEqual({ users: 4, clubs: 2 })
+  expect(() => platformCounts(ctx, nora)).toThrow('auth.ownerOnly')
 })
 
 test('a long list is split into pages', () => {

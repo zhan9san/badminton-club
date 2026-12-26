@@ -23,6 +23,19 @@ Then('the only user shown is {string} with {string}', async ({ world }, alias: s
   await expect(rows).toContainText(text)
 })
 
+When('I open the people of club {string}', async ({ world }, club: string) => {
+  const id = world.club(club).id
+  await world.page.locator(`[data-testid="platform-club"][href$="club=${id}"]`).click()
+  await expect(world.page).toHaveURL(new RegExp(`/platform/users\\?club=${id}$`))
+})
+
+Then('the users shown are {string}', async ({ world }, list: string) => {
+  const aliases = list.split(',').map((alias) => alias.trim())
+  const rows = world.page.getByTestId('user')
+  await expect(rows).toHaveCount(aliases.length)
+  for (const alias of aliases) await expect(rows.filter({ hasText: world.email(alias) })).toHaveCount(1)
+})
+
 When('I open the page views of the user {string}', async ({ world }, alias: string) => {
   await world.page.getByTestId('user').filter({ hasText: world.email(alias) }).getByRole('link').click()
   await expect(world.page.getByTestId('usage-filter')).toContainText(world.email(alias))

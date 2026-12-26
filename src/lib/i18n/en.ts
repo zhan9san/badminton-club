@@ -364,8 +364,9 @@ export const en = {
 
   'platform.title': 'Platform',
   'platform.clubs': 'Clubs',
-  'platform.admins': 'Admins: {names}',
-  'platform.members': 'Members: {count}',
+  'platform.admins': 'Admins {count}',
+  'platform.awaiting': 'Waiting for {who} to log in',
+  'platform.members': 'Members {count}',
   'platform.create': 'Create club',
   'platform.adminName': "First admin's name",
   'platform.adminEmail': "First admin's email",
@@ -373,7 +374,7 @@ export const en = {
   'platform.none': 'No clubs yet.',
 
   'users.title': 'Users',
-  'users.registered': '{count} registered',
+  'users.allClubs': '{club}: show everyone',
   'users.search': 'Search name or email',
   'users.searchButton': 'Search',
   'users.show.all': 'All {count}',
