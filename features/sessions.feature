@@ -32,12 +32,74 @@ Feature: Session flow
     And I fill "Date" with "2026-12-02"
     Then the session name is "Friday fun"
 
-  Scenario: Clone Session lines up the next session, which starts when the last match is saved
+  Scenario: Clone Session opens a review, and leaving it creates nothing
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And all matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I click "Clone Session"
+    Then I see "Nothing is saved until you confirm."
+    And the players "Jack, Amy, Kevin, Tony, Wang, Zhe" are ticked for the clone
+    And the schedule has 9 matches
+    And I do not see a "Start After" button
+    When I open the session "Week 1"
+    Then club "Wed" has 1 session
+
+  Scenario: Changing the players of a clone remakes its matches
+    Given the club "Wed" has players "Lucy"
+    And a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And all matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I click "Clone Session"
+    And I untick the player "Tony"
+    Then the schedule has 5 matches
+    When I untick the player "Zhe"
+    Then the schedule has 0 matches
+    And I see "Select 5 to 8 players."
+    And the "Start Now" button is disabled
+    When I click "+ Add players"
+    And I click "Lucy"
+    Then the schedule has 5 matches
+    When I fill "New player name" with "Ben"
+    And I click "Add"
+    Then the players "Jack, Amy, Kevin, Wang, Lucy, Ben" are ticked for the clone
+    And the schedule has 9 matches
+    When I click "Generate Again"
+    Then the schedule has 9 matches
+    When I click "Edit name and date"
+    And I fill "Session name" with "Late game"
+    And I click "Start Now"
+    Then I see "Current: Match 1/9"
+    And I see "Late game"
+    And club "Wed" has 2 sessions
+
+  Scenario: A clone started now is played at the same time as the session it was cloned from
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And the first 3 matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I click "Clone Session"
+    Then I see "Week 1 is still being played (3/9 matches played)."
+    And I see "Also in Week 1: Jack, Amy, Kevin, Tony, Wang, Zhe."
+    When I untick the player "Tony"
+    Then I see "Also in Week 1: Jack, Amy, Kevin, Wang, Zhe."
+    When I click "Start Now"
+    Then I see "Current: Match 1/5"
+    When I save the score 21 to 15 for the current match
+    Then I see "Current: Match 2/5"
+    When I open the session "Week 1"
+    Then I see "Current: Match 4/9"
+    When I save the score 21 to 15 for the current match
+    Then I see "Current: Match 5/9"
+    When I open the home page of club "Wed"
+    Then Home shows the matches "Match 2/5, Match 5/9" being played
+
+  Scenario: A clone put up next starts when the last match of the one ahead is saved
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
     And the first 8 matches of session "Week 1" are scored
     When I open the session "Week 1"
     And I click "Clone Session"
+    And I click "Start After"
     Then I see "is up next."
+    And I see "Current: Match 9/9"
     And club "Wed" has 2 sessions
     When I click "Open"
     Then I see "Up next: starts when Week 1 ends."
@@ -48,18 +110,32 @@ Feature: Session flow
     Then I see "Week 1 is completed."
     And I see "Current: Match 1/9"
 
-  Scenario: Cloning a session when nothing is being played starts the copy at once
+  Scenario: A clone whose earlier session ends during the review starts when confirmed
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
-    And all matches of session "Week 1" are scored
     When I open the session "Week 1"
     And I click "Clone Session"
+    Then I see "Start After"
+    Given all matches of session "Week 1" are scored
+    When I click "Start After"
     Then I see "Current: Match 1/9"
-    And club "Wed" has 2 sessions
+
+  Scenario: A session up next can be started now while the one ahead goes on
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    When I open the session "Week 1"
+    And I click "Clone Session"
+    And I click "Start After"
+    And I click "Open"
+    And I click "Start Now"
+    Then I see "Current: Match 1/9"
+    And I do not see "Up next: starts when"
+    When I open the session "Week 1"
+    Then I see "Current: Match 1/9"
 
   Scenario: A session up next can change players, get a new schedule or be deleted until it starts
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
     When I open the session "Week 1"
     And I click "Clone Session"
+    And I click "Start After"
     And I click "Open"
     And I click "Generate Again"
     Then I see "A new schedule is ready."
@@ -73,6 +149,21 @@ Feature: Session flow
     When I click "Delete Session"
     And I confirm
     Then club "Wed" has 1 session
+
+  Scenario: A clone keeps its draft when the connection drops
+    Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And all matches of session "Week 1" are scored
+    When I open the session "Week 1"
+    And I click "Clone Session"
+    And I untick the player "Tony"
+    And the connection drops
+    And I click "Start Now"
+    Then I see the error "That did not go through. Check your connection and tap again."
+    And the schedule has 5 matches
+    When the connection comes back
+    And I click "Start Now"
+    Then I see "Current: Match 1/5"
+    And club "Wed" has 2 sessions
 
   Scenario: Members do not see the clone and change buttons
     Given a session "Week 1" in club "Wed" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"

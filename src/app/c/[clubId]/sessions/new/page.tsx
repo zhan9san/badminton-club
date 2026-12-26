@@ -11,13 +11,12 @@ export default async function NewSessionPage({
   searchParams,
 }: {
   params: Promise<{ clubId: string }>
-  searchParams: Promise<{ from?: string; signup?: string; replace?: string }>
+  searchParams: Promise<{ signup?: string; replace?: string }>
 }) {
   const { clubId } = await params
-  // Clone Session links here with a session when fewer than 5 of its players are left, to
-  // start with them; Start Session with a sign-up, to start with the players on its list and
-  // belong to it; and Change Players with a session up next, to give it other players.
-  const { from, signup, replace } = await searchParams
+  // Start Session links here with a sign-up, to start with the players on its list and belong
+  // to it, and Change Players with a session up next, to give it other players.
+  const { signup, replace } = await searchParams
   const viewer = await requireViewer()
   const ctx = await getCtx()
   const { club } = orNotFound(() => requireAdmin(ctx, viewer.accountId, clubId))
@@ -39,7 +38,7 @@ export default async function NewSessionPage({
       </main>
     )
   }
-  const start = newSessionStart(ctx, viewer.accountId, clubId, text(from), text(signup))
+  const start = newSessionStart(ctx, viewer.accountId, clubId, text(signup))
   return (
     <main className={ui.page}>
       <NewSession

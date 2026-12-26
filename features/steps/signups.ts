@@ -57,7 +57,7 @@ Given('the players {string} signed up for {string}', async ({ world }, list: str
 Given('a session {string} was started from sign-up {string}', async ({ world }, title: string, name: string) => {
   const signup = world.signup(name)
   const admin = world.adminOf(clubOf(world, name))
-  const start = newSessionStart(world.ctx(), admin, signup.clubId, undefined, signup.id)
+  const start = newSessionStart(world.ctx(), admin, signup.clubId, signup.id)
   const id = confirmSession(world.ctx(), admin, signup.clubId, {
     title,
     date: start.date!,

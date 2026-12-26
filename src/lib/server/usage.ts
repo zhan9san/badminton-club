@@ -13,6 +13,7 @@ export const SCREENS = {
   myHistory: 'usage.screen.myHistory',
   sessions: 'usage.screen.sessions',
   newSession: 'usage.screen.newSession',
+  cloneSession: 'usage.screen.cloneSession',
   session: 'usage.screen.session',
   signups: 'usage.screen.signups',
   newSignup: 'usage.screen.newSignup',
