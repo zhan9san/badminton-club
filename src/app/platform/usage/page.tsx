@@ -90,7 +90,7 @@ export default async function UsagePage({
         )}
 
         <div className="mb-2 mt-6 flex items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-700">{t('usage.log')}</h2>
+          <h2 id="log" className="scroll-mt-20 text-base font-semibold text-slate-700">{t('usage.log')}</h2>
           <span className={cx(ui.muted, 'min-w-0 truncate')} data-testid="usage-filter">
             {t('usage.showing', { who: log.account?.email ?? log.club?.name ?? t('usage.everyone') })}
             {filter && (

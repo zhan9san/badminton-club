@@ -20,9 +20,14 @@ export default async function PlatformPage() {
       <main className={ui.page}>
         <div className="mb-4 flex items-center justify-between">
           <h1 className="text-xl font-semibold">{t('platform.title')}</h1>
-          <Link href="/platform/usage" className={cx(ui.button, ui.secondary)}>
-            {t('usage.title')}
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/platform/users" className={cx(ui.button, ui.secondary)}>
+              {t('users.title')}
+            </Link>
+            <Link href="/platform/usage" className={cx(ui.button, ui.secondary)}>
+              {t('usage.title')}
+            </Link>
+          </div>
         </div>
         <h2 className={ui.h2}>{t('platform.clubs')}</h2>
         {clubs.length === 0 ? (

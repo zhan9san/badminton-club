@@ -90,3 +90,34 @@ Feature: Usage statistics
     Given I am logged in as "Amy"
     When I open my account page
     Then I see "We record which pages you open to see how the site is used."
+
+  Scenario: The platform owner finds someone who is stuck outside a club, and members with their clubs
+    Given club "Wed" has a sign-up "Thu" in 1 days from 19:00 to 21:00 with 5 spots
+    And an account "Lily"
+    And I am logged in as "Lily"
+    When I open the shared link of sign-up "Thu"
+    And I am logged in as the platform owner
+    And I open the platform page
+    And I click "Users"
+    And I search the users for "Lily"
+    Then the only user shown is "Lily" with "Not in a club"
+    And I see "Opened a shared sign-up of Wed"
+    And the page fits 360 pixels wide without sideways scrolling
+    When I open the page views of the user "Lily"
+    Then I see "Shared Sign-up Link"
+    When I open the users page
+    And I search the users for "Jack"
+    Then the only user shown is "Jack" with "Wed (admin)"
+
+  Scenario: Someone waiting for approval shows the club and the name they gave
+    Given "Nora" has requested to join club "Wed" as "Nora W"
+    And I am logged in as the platform owner
+    When I open the users page
+    And I search the users for "Nora"
+    Then the only user shown is "Nora" with "Nora W"
+    And I see "Asked to join Wed,"
+
+  Scenario: Only the platform owner can open Users
+    Given I am logged in as "Jack"
+    When I open the users page
+    Then I see "Page not found"
