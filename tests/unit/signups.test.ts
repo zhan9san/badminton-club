@@ -24,7 +24,7 @@ import type { Ctx } from '@/lib/server/context'
 import { all, get } from '@/lib/server/db'
 import { AppError } from '@/lib/server/errors'
 import { generateSchedule } from '@/lib/domain/schedule'
-import { confirmSession, endSession, newSessionStart, saveResult, sessionDetail } from '@/lib/server/sessions'
+import { cloneSession, cloneStart, confirmSession, endSession, newSessionStart, saveResult, sessionDetail } from '@/lib/server/sessions'
 import {
   addToSignup,
   cancelSignUp,
@@ -287,11 +287,11 @@ describe('sign-ups', () => {
     const ctx = testCtx()
     const { members, signupId, admin, clubId } = setup(ctx)
     for (const name of ['Amy', 'Kevin', 'Tony', 'Lily', 'Ming', 'Hui']) signUp(ctx, members[name].viewer.accountId, signupId)
-    const start = newSessionStart(ctx, admin.accountId, clubId, undefined, signupId)
+    const start = newSessionStart(ctx, admin.accountId, clubId, signupId)
     expect(start.date).toBe('2026-12-16')
     expect(start.selected).toEqual(['Amy', 'Kevin', 'Tony', 'Lily', 'Ming'].map((n) => members[n].playerId))
     const otherClub = makeClub(ctx)
-    expect(newSessionStart(ctx, otherClub.admin.accountId, otherClub.clubId, undefined, signupId).selected).toEqual([])
+    expect(newSessionStart(ctx, otherClub.admin.accountId, otherClub.clubId, signupId).selected).toEqual([])
   })
 
   test('the list shows sign-ups that have not ended nearest first, then past ones newest first; Home shows 3', () => {
@@ -428,8 +428,8 @@ describe('sessions of a sign-up', () => {
     return club
   }
 
-  function start(ctx: Ctx, club: ReturnType<typeof setup>, from: { session?: string; signup?: string }, signupId?: string) {
-    const begin = newSessionStart(ctx, club.admin.accountId, club.clubId, from.session, from.signup)
+  function start(ctx: Ctx, club: ReturnType<typeof setup>, from: { signup: string }, signupId?: string) {
+    const begin = newSessionStart(ctx, club.admin.accountId, club.clubId, from.signup)
     return confirmSession(ctx, club.admin.accountId, club.clubId, {
       title: 'Wed',
       date: begin.date ?? '2026-12-15',
@@ -437,6 +437,17 @@ describe('sessions of a sign-up', () => {
       schedule: generateSchedule(begin.selected),
       signupId: signupId ?? begin.signupId,
     })
+  }
+
+  function clone(ctx: Ctx, club: ReturnType<typeof setup>, sessionId: string) {
+    const from = cloneStart(ctx, club.admin.accountId, sessionId)
+    return cloneSession(ctx, club.admin.accountId, sessionId, {
+      title: 'Again',
+      date: from.date,
+      playerIds: from.selected,
+      schedule: generateSchedule(from.selected),
+      later: false,
+    }).id
   }
 
   function playOneAndEnd(ctx: Ctx, accountId: string, sessionId: string) {
@@ -474,8 +485,8 @@ describe('sessions of a sign-up', () => {
     const second = start(ctx, club, { signup: club.signupId })
     let detail = signupDetail(ctx, club.admin.accountId, club.signupId)
     expect(detail.sessions.map((s) => [s.status, s.after])).toEqual([
-      ['waiting', 'Wed'],
-      ['active', null],
+      ['waiting', ['Wed']],
+      ['active', []],
     ])
     expect(detail.signup.liveSessionId).toBe(first)
     playOneAndEnd(ctx, club.admin.accountId, first)
@@ -484,11 +495,24 @@ describe('sessions of a sign-up', () => {
     expect(detail.sessions.map((s) => s.status)).toEqual(['active', 'completed'])
   })
 
+  test('with two sessions of a sign-up being played, both are listed and Open Session opens the newest', () => {
+    const ctx = testCtx()
+    const club = signedUp(ctx)
+    const first = start(ctx, club, { signup: club.signupId })
+    const second = clone(ctx, club, first)
+    const detail = signupDetail(ctx, club.admin.accountId, club.signupId)
+    expect(detail.sessions.map((s) => [s.id, s.status])).toEqual([
+      [second, 'active'],
+      [first, 'active'],
+    ])
+    expect(detail.signup.liveSessionId).toBe(second)
+  })
+
   test('sessions up next do not count in the standings and leave nobody out', () => {
     const ctx = testCtx()
     const club = signedUp(ctx)
     const first = start(ctx, club, { signup: club.signupId })
-    const five = newSessionStart(ctx, club.admin.accountId, club.clubId, undefined, club.signupId).selected.slice(0, 5)
+    const five = newSessionStart(ctx, club.admin.accountId, club.clubId, club.signupId).selected.slice(0, 5)
     confirmSession(ctx, club.admin.accountId, club.clubId, {
       title: 'Late',
       date: '2026-12-15',
@@ -502,16 +526,17 @@ describe('sessions of a sign-up', () => {
     expect(standings).toMatchObject({ finished: 1, missed: [] })
   })
 
-  test('a session started from one on the sign-up date keeps the sign-up; on a later day it is independent', () => {
+  test('a clone on the sign-up date keeps the sign-up; on a later day it is independent', () => {
     const ctx = testCtx()
     const club = signedUp(ctx)
     const first = start(ctx, club, { signup: club.signupId })
     playOneAndEnd(ctx, club.admin.accountId, first)
-    const again = start(ctx, club, { session: first })
+    const again = clone(ctx, club, first)
     expect(sessionDetail(ctx, club.admin.accountId, again).session.signup?.id).toBe(club.signupId)
     playOneAndEnd(ctx, club.admin.accountId, again)
     const nextDay = { ...ctx, now: ctx.now + 24 * HOUR }
-    expect(newSessionStart(nextDay, club.admin.accountId, club.clubId, again).signupId).toBeUndefined()
+    const later = clone(nextDay, club, again)
+    expect(sessionDetail(nextDay, club.admin.accountId, later).session.signup).toBeNull()
     expect(signupDetail(ctx, club.admin.accountId, club.signupId).sessions).toHaveLength(2)
   })
 
@@ -571,7 +596,7 @@ describe('sessions of a sign-up', () => {
   test('a sign-up deleted while New Session is open leaves the session independent', () => {
     const ctx = testCtx()
     const club = signedUp(ctx)
-    const begin = newSessionStart(ctx, club.admin.accountId, club.clubId, undefined, club.signupId)
+    const begin = newSessionStart(ctx, club.admin.accountId, club.clubId, club.signupId)
     deleteSignup(ctx, club.admin.accountId, club.signupId)
     const sessionId = confirmSession(ctx, club.admin.accountId, club.clubId, {
       title: 'Wed',

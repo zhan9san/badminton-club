@@ -197,8 +197,8 @@ export default async function SignupPage({
                     <SessionBadge status={s.status} t={t} />
                   </div>
                   <p className="mt-1 text-sm text-slate-500">
-                    {s.status === 'waiting' && s.after
-                      ? t('signup.startsAfter', { title: s.after })
+                    {s.after.length > 0
+                      ? t('signup.startsAfter', { title: s.after.join(t('common.listSeparator')) })
                       : t('sessions.progress', { finished: s.finished, total: s.matchCount })}{' '}
                     · {t('signup.sessionPlayers', { count: s.playerCount })}
                   </p>

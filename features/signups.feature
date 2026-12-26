@@ -224,6 +224,7 @@ Feature: Sign-ups
     And a session "First" was started from sign-up "Today"
     When I open the session "First"
     And I click "Clone Session"
+    And I click "Start After"
     Then I see "is up next."
     When I follow the link to the session's sign-up
     Then the "Sessions" tab is open
@@ -234,6 +235,20 @@ Feature: Sign-ups
     Then the sign-up lists the sessions "02 (Active), First (Completed)"
     When I open the "Standings" tab
     Then I see "Sessions: 2 · Matches played: 5"
+
+  Scenario: Two sessions of a sign-up can be played at the same time
+    Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots
+    And the players "Jack, Amy, Wang, Zhe, Tony" signed up for "Today"
+    And I am logged in as "Jack"
+    And the time is "19:00" on the day of sign-up "Today"
+    And a session "First" was started from sign-up "Today"
+    When I open the session "First"
+    And I click "Clone Session"
+    And I click "Start Now"
+    Then I see "Current: Match 1/5"
+    When I follow the link to the session's sign-up
+    Then the "Sessions" tab is open
+    And the sign-up lists the sessions "02 (Active), First (Active)"
 
   Scenario: Start Session while a session of the sign-up is played lines up the new one
     Given club "Wed" has a sign-up "Today" today from 19:00 to 21:00 with 5 spots

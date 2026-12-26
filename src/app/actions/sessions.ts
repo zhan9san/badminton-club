@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { redirect } from 'next/navigation'
+import { redirect, RedirectType } from 'next/navigation'
 import type { ScheduledMatch } from '@/lib/domain/schedule'
 import { addPlayer } from '@/lib/server/clubs'
 import {
@@ -16,6 +16,7 @@ import {
   regenerateWaitingSession,
   replaceWaitingSession,
   saveResult,
+  startWaitingSession,
 } from '@/lib/server/sessions'
 import { act, getCtx, getT, requireViewer, type ActionState } from '@/lib/server/web'
 
@@ -132,22 +133,32 @@ export async function deleteSessionAction(_: ActionState | null, form: FormData)
   redirect(signupId ? `/c/${clubId}/signups/${signupId}?tab=sessions` : `/c/${clubId}/sessions`)
 }
 
-// One tap: a clone up next stays on this page with a note; one that started at once opens;
-// with fewer than 5 players left, New Session opens to choose them.
-export async function cloneSessionAction(_: ActionState | null, form: FormData): Promise<ActionState> {
-  const sessionId = field(form, 'sessionId')
-  const clubId = field(form, 'clubId')
+// Saves a reviewed clone. One that started opens; one that waits goes back to the session it
+// was cloned from, which links to it. Either replaces the review screen in the history.
+export async function cloneSessionAction(
+  sessionId: string,
+  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; later: boolean },
+): Promise<ActionState> {
   let clone: ReturnType<typeof cloneSession> | null = null
   const result = await act(async () => {
     const viewer = await requireViewer()
-    clone = cloneSession(await getCtx(), viewer.accountId, sessionId)
+    clone = cloneSession(await getCtx(), viewer.accountId, sessionId, input)
   })
   if (result.error) return result
   refresh()
-  const made = clone as unknown as ReturnType<typeof cloneSession>
-  if (made.kind === 'review') redirect(`/c/${clubId}/sessions/new?from=${sessionId}`)
-  if (made.status === 'active') redirect(`/c/${clubId}/sessions/${made.id}`)
-  return { data: { id: made.id, title: made.title } }
+  const { id, clubId, status } = clone as unknown as ReturnType<typeof cloneSession>
+  redirect(`/c/${clubId}/sessions/${status === 'active' ? id : `${sessionId}?queued=${id}`}`, RedirectType.replace)
+}
+
+// The page shows the first match, ready to be scored.
+export async function startWaitingSessionAction(_: ActionState | null, form: FormData): Promise<ActionState> {
+  const result = await act(async () => {
+    const viewer = await requireViewer()
+    startWaitingSession(await getCtx(), viewer.accountId, field(form, 'sessionId'))
+  })
+  // Refresh even when it had already started, so the page shows that.
+  refresh()
+  return result
 }
 
 export async function replaceWaitingSessionAction(

@@ -1,7 +1,7 @@
 import { CalendarDays, Clock, ClipboardList, ListOrdered, Swords, Trophy, Users } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { deleteSessionAction, endSessionAction, regenerateWaitingSessionAction } from '@/app/actions/sessions'
+import { deleteSessionAction, endSessionAction, regenerateWaitingSessionAction, startWaitingSessionAction } from '@/app/actions/sessions'
 import { ActionForm, SubmitButton } from '@/components/ActionForm'
 import { SessionBadge } from '@/components/SessionBadge'
 import { StandingsTable } from '@/components/StandingsTable'
@@ -10,10 +10,9 @@ import { Tabs } from '@/components/Tabs'
 import { cx, ui } from '@/components/ui'
 import { pairLabel } from '@/lib/domain/format'
 import { orNotFound } from '@/lib/server/pages'
-import { completedTitle, sessionDetail, type MatchView } from '@/lib/server/sessions'
+import { completedTitle, queuedClone, sessionDetail, type MatchView } from '@/lib/server/sessions'
 import { getCtx, getT, requireViewer, trackView } from '@/lib/server/web'
 import { signupHeading } from '../../signups/SignupActions'
-import { CloneSession } from './CloneSession'
 import { EditSession } from './EditSession'
 import { MatchList, type ListedMatch } from './ScoreForms'
 
@@ -24,7 +23,7 @@ export default async function SessionPage({
   searchParams,
 }: {
   params: Promise<{ clubId: string; sessionId: string }>
-  searchParams: Promise<{ tab?: string; after?: string }>
+  searchParams: Promise<{ tab?: string; after?: string; queued?: string }>
 }) {
   const { clubId, sessionId } = await params
   const viewer = await requireViewer()
@@ -41,12 +40,14 @@ export default async function SessionPage({
   const unplayed = matches.length - finished
   const active = session.status === 'active'
   const waiting = session.status === 'waiting'
-  const { tab, after } = await searchParams
+  const { tab, after, queued } = await searchParams
   // A session being played or up next opens on its matches; a completed one on its results.
   const fallback = session.status === 'completed' ? 'standings' : 'matches'
   await trackView('session', { clubId, tab: chosenTab(tab, TABS) ?? fallback })
   // Set when the previous session's last score or End Session started this one.
   const previous = active ? completedTitle(ctx, viewer.accountId, clubId, after) : null
+  // Set when a clone of this session was just put up next.
+  const clone = isAdmin ? queuedClone(ctx, viewer.accountId, clubId, queued) : null
   const label = (team: string[]) => pairLabel(team, names)
   const people = (team: string[]) => team.map((id) => ({ id, name: names[id] ?? '?' }))
   const chip = 'inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600'
@@ -64,6 +65,15 @@ export default async function SessionPage({
     later: m.later,
     winner: m.winner,
   })
+
+  const cloneLink = (
+    <Link
+      href={`/c/${clubId}/sessions/${session.id}/clone`}
+      className={cx(ui.button, session.status === 'completed' ? ui.primary : ui.secondary, 'w-full')}
+    >
+      {t('session.clone')}
+    </Link>
+  )
 
   return (
     <main className={ui.page}>
@@ -109,13 +119,17 @@ export default async function SessionPage({
           {t(session.endedAutomatically ? 'session.endedAutomatically' : 'session.completedNote')}
         </p>
       )}
-      {waiting && session.after && (
+      {session.after.length > 0 && (
         <p className="mt-3 font-semibold" data-testid="up-next">
-          {t('session.upNext', { title: session.after.title })}
+          {t('session.upNext', { title: session.after.join(t('common.listSeparator')) })}
         </p>
       )}
       {isAdmin && waiting && (
         <div className="mt-3 space-y-3">
+          <ActionForm action={startWaitingSessionAction}>
+            <input type="hidden" name="sessionId" value={session.id} />
+            <SubmitButton className="w-full">{t('session.startNow')}</SubmitButton>
+          </ActionForm>
           <div className="grid grid-cols-2 gap-2">
             <Link href={`/c/${clubId}/sessions/new?replace=${session.id}`} className={cx(ui.button, ui.secondary)}>
               {t('session.changePlayers')}
@@ -125,7 +139,7 @@ export default async function SessionPage({
               <SubmitButton kind="secondary">{t('session.regenerate')}</SubmitButton>
             </ActionForm>
           </div>
-          <CloneSession clubId={clubId} sessionId={session.id} primary={false} className="" />
+          {cloneLink}
           <ActionForm
             action={deleteSessionAction}
             confirm={t('session.deleteWaitingConfirm')}
@@ -139,8 +153,14 @@ export default async function SessionPage({
           </ActionForm>
         </div>
       )}
-      {isAdmin && !waiting && (
-        <CloneSession clubId={clubId} sessionId={session.id} primary={session.status === 'completed'} />
+      {isAdmin && !waiting && <div className="mt-3">{cloneLink}</div>}
+      {clone && (
+        <p role="status" className={cx(ui.ok, 'flex items-center justify-between gap-3')}>
+          <span>{t('session.clonedUpNext', { title: clone.title })}</span>
+          <Link href={`/c/${clubId}/sessions/${clone.id}`} className={cx(ui.link, 'shrink-0')}>
+            {t('session.openClone')}
+          </Link>
+        </p>
       )}
 
       <Tabs

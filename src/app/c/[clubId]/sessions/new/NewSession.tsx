@@ -1,12 +1,11 @@
 'use client'
 
-import { unstable_rethrow } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import { confirmSessionAction, quickAddPlayerAction, replaceWaitingSessionAction } from '@/app/actions/sessions'
 import { useT } from '@/components/I18nProvider'
-import { MatchNumber } from '@/components/MatchNumber'
-import { PairNames } from '@/components/PairNames'
+import { ScheduleList } from '@/components/ScheduleList'
 import { cx, ui } from '@/components/ui'
+import { useReach } from '@/components/useReach'
 import { suggestTitle } from '@/lib/domain/names'
 import { formatFor, generateSchedule, type ScheduledMatch } from '@/lib/domain/schedule'
 
@@ -51,18 +50,7 @@ export function NewSession({
   const [pending, startTransition] = useTransition()
   const names = Object.fromEntries(players.map((p) => [p.id, p.name]))
   const format = formatFor(selected.length)
-
-  // A failed request (no connection, the app restarting for an update) shows a message
-  // instead of an error page, so the draft stays on screen for another try.
-  async function reach<T>(call: () => Promise<T>): Promise<T | undefined> {
-    try {
-      return await call()
-    } catch (failure) {
-      unstable_rethrow(failure)
-      console.error(failure)
-      setError(t('common.failed'))
-    }
-  }
+  const reach = useReach(setError)
 
   function toggle(id: string) {
     setSelected((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
@@ -101,8 +89,6 @@ export function NewSession({
     })
   }
 
-  const people = (team: string[]) => team.map((id) => ({ id, name: names[id] }))
-
   if (schedule) {
     return (
       <div>
@@ -111,20 +97,7 @@ export function NewSession({
         <p className={cx(ui.muted, 'mb-3')}>
           {date} · {t('format.summary', { players: selected.length, matches: schedule.length })}
         </p>
-        <ol className={ui.list} data-testid="schedule-review">
-          {schedule.map((match, index) => (
-            <li
-              key={index}
-              className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(3.5rem,auto)_minmax(0,1fr)] items-center gap-x-2 px-3 py-3"
-              data-testid="review-match"
-            >
-              <MatchNumber number={index + 1} status="pending" />
-              <PairNames team={people(match.teamA)} className="text-right" />
-              <span className="text-center text-xs text-slate-400">{t('common.vs')}</span>
-              <PairNames team={people(match.teamB)} />
-            </li>
-          ))}
-        </ol>
+        <ScheduleList schedule={schedule} names={names} />
         <p className={cx(ui.muted, 'mt-3')}>{t('review.note')}</p>
         {error && (
           <p role="alert" className={ui.error}>

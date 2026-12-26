@@ -153,6 +153,17 @@ Then('only the players {string} are ticked', async ({ world }, list: string) => 
   expect(ticked.sort()).toEqual(names(list).sort())
 })
 
+Then('the players {string} are ticked for the clone', async ({ world }, list: string) => {
+  const ticked = world.page.locator('label:has(input[type="checkbox"]:checked)')
+  await expect(ticked).toHaveText(names(list))
+})
+
+Then('Home shows the matches {string} being played', async ({ world }, list: string) => {
+  const cards = world.page.getByTestId('session-card')
+  await expect(cards).toHaveCount(names(list).length)
+  for (const [i, text] of names(list).entries()) await expect(cards.nth(i)).toContainText(text)
+})
+
 async function reviewedSchedule(page: Page): Promise<{ teamA: string[]; teamB: string[] }[]> {
   const pairs = await page.getByTestId('review-match').getByTestId('pair').allTextContents()
   const teams = pairs.map((text) => text.split(' + '))

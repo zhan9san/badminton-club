@@ -32,7 +32,7 @@ import {
 import type { Ctx } from './context'
 import { all, get, newId, run, tx } from './db'
 import { AppError } from './errors'
-import { sessionAhead } from './sessions'
+import { sessionsAhead } from './sessions'
 import { addEntry } from './signupEntries'
 
 const PAGE_SIZE = 20
@@ -76,7 +76,7 @@ export interface SignupView extends SignupTimes {
   isToday: boolean
   list: { playerId: string; name: string }[]
   waiting: { playerId: string; name: string }[]
-  /** The session of the sign-up being played now, if any. */
+  /** The newest session of the sign-up being played now, if any. */
   liveSessionId: string | null
 }
 
@@ -84,8 +84,8 @@ export interface SignupSession {
   id: string
   title: string
   status: 'waiting' | 'active' | 'completed'
-  /** While it is up next: the title of the session it starts after. */
-  after: string | null
+  /** While it is up next: the titles of the sessions it starts after. */
+  after: string[]
   finished: number
   matchCount: number
   playerCount: number
@@ -144,7 +144,11 @@ function toView(ctx: Ctx, row: SignupRow, club: ClubRow, entries = entriesOf(ctx
     list,
     waiting,
     liveSessionId:
-      get<{ id: string }>(ctx.db, `SELECT id FROM sessions WHERE signup_id = ? AND status = 'active'`, row.id)?.id ?? null,
+      get<{ id: string }>(
+        ctx.db,
+        `SELECT id FROM sessions WHERE signup_id = ? AND status = 'active' ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+        row.id,
+      )?.id ?? null,
   }
 }
 
@@ -192,7 +196,7 @@ function sessionsOf(ctx: Ctx, signupId: string): (SignupSession & SessionResults
       id: session.id,
       title: session.title,
       status: session.status,
-      after: session.status === 'waiting' ? (sessionAhead(ctx, session)?.title ?? null) : null,
+      after: session.status === 'waiting' ? sessionsAhead(ctx, session) : [],
       finished: rows.filter((m) => m.status === 'finished').length,
       matchCount: rows.length,
       playerCount: players.length,

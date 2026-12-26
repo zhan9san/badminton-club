@@ -1,6 +1,6 @@
 import { dateTimeIn, isValidDate, todayIn } from '@/lib/domain/format'
 import { myNextMatch, playOrder, type MyNext } from '@/lib/domain/homeCard'
-import { MAX_TITLE_LENGTH, suggestTitle, validateName } from '@/lib/domain/names'
+import { MAX_TITLE_LENGTH, validateName } from '@/lib/domain/names'
 import { generateSchedule, validateSchedule, formatFor, playerCountOf, type ScheduledMatch } from '@/lib/domain/schedule'
 import { validateScores, type Side } from '@/lib/domain/scores'
 import { computeStandings, type StandingRow } from '@/lib/domain/standings'
@@ -20,7 +20,7 @@ export interface SessionRow {
   title: string
   date: string
   format: string
-  /** waiting: up next, behind another session of its line that is being played. */
+  /** waiting: up next, behind the sessions ahead of it in its line that are being played. */
   status: 'waiting' | 'active' | 'completed'
   current_match_number: number | null
   created_by: string
@@ -28,7 +28,7 @@ export interface SessionRow {
   updated_at: number
   ended_automatically: number
   signup_id: string | null
-  /** The first session of the line it is played in, one session after another. */
+  /** The first session of its line: sessions that wait for each other unless started at once. */
   line_id: string | null
   started_at: number | null
 }
@@ -115,21 +115,36 @@ function matchCountOf(ctx: Ctx, sessionId: string): number {
   return get<{ n: number }>(ctx.db, 'SELECT COUNT(*) AS n FROM matches WHERE session_id = ?', sessionId)!.n
 }
 
+function playersOf(ctx: Ctx, sessionId: string): string[] {
+  return all<{ player_id: string }>(
+    ctx.db,
+    'SELECT player_id FROM session_players WHERE session_id = ? ORDER BY position',
+    sessionId,
+  ).map((r) => r.player_id)
+}
+
 // ---------- Creating sessions ----------
 
-// What New Session starts with: each date's session titles, for the suggested title; for a
-// clone with fewer than 5 players left, the players of the earlier session who are still in
-// the club; and for Start Session the date of a sign-up and the active players on its list,
-// not those waiting. The new session belongs to the sign-up it starts from, and one started
-// from a session on the date of that session's sign-up stays in that sign-up.
+// Each date's session titles, for the suggested title of a new session.
+function titlesByDate(ctx: Ctx, clubId: string): Record<string, string[]> {
+  const titles: Record<string, string[]> = {}
+  for (const row of all<{ date: string; title: string }>(ctx.db, 'SELECT date, title FROM sessions WHERE club_id = ?', clubId)) {
+    titles[row.date] ??= []
+    titles[row.date].push(row.title)
+  }
+  return titles
+}
+
+// What New Session starts with. For Start Session on a sign-up: its date and the active
+// players on its list, not those waiting; the new session belongs to that sign-up.
 export function newSessionStart(
   ctx: Ctx,
   accountId: string,
   clubId: string,
-  fromSessionId?: string,
   fromSignupId?: string,
 ): { titlesByDate: Record<string, string[]>; selected: string[]; date?: string; signupId?: string } {
-  const { club } = requireAdmin(ctx, accountId, clubId)
+  requireAdmin(ctx, accountId, clubId)
+  const titles = titlesByDate(ctx, clubId)
   const signup = fromSignupId
     ? get<{ id: string; date: string; spots: number }>(
         ctx.db,
@@ -138,42 +153,15 @@ export function newSessionStart(
         clubId,
       )
     : undefined
-  const titlesByDate: Record<string, string[]> = {}
-  for (const row of all<{ date: string; title: string }>(ctx.db, 'SELECT date, title FROM sessions WHERE club_id = ?', clubId)) {
-    titlesByDate[row.date] ??= []
-    titlesByDate[row.date].push(row.title)
-  }
-  if (signup) {
-    const listed = all<{ player_id: string }>(
-      ctx.db,
-      `SELECT e.player_id FROM (SELECT player_id FROM signup_entries WHERE signup_id = ? ORDER BY seq LIMIT ?) e
-       JOIN players p ON p.id = e.player_id WHERE p.active = 1`,
-      signup.id,
-      signup.spots,
-    ).map((r) => r.player_id)
-    return { titlesByDate, selected: listed, date: signup.date, signupId: signup.id }
-  }
-  const selected = fromSessionId
-    ? all<{ player_id: string }>(
-        ctx.db,
-        `SELECT sp.player_id FROM session_players sp JOIN sessions s ON s.id = sp.session_id
-         JOIN players p ON p.id = sp.player_id
-         WHERE s.id = ? AND s.club_id = ? AND p.active = 1 ORDER BY sp.position`,
-        fromSessionId,
-        clubId,
-      ).map((r) => r.player_id)
-    : []
-  const sameDay = fromSessionId
-    ? get<{ id: string }>(
-        ctx.db,
-        `SELECT g.id FROM sessions s JOIN signups g ON g.id = s.signup_id
-         WHERE s.id = ? AND s.club_id = ? AND g.date = ?`,
-        fromSessionId,
-        clubId,
-        todayIn(club.time_zone, ctx.now),
-      )
-    : undefined
-  return { titlesByDate, selected, signupId: sameDay?.id }
+  if (!signup) return { titlesByDate: titles, selected: [] }
+  const listed = all<{ player_id: string }>(
+    ctx.db,
+    `SELECT e.player_id FROM (SELECT player_id FROM signup_entries WHERE signup_id = ? ORDER BY seq LIMIT ?) e
+     JOIN players p ON p.id = e.player_id WHERE p.active = 1`,
+    signup.id,
+    signup.spots,
+  ).map((r) => r.player_id)
+  return { titlesByDate: titles, selected: listed, date: signup.date, signupId: signup.id }
 }
 
 export function confirmSession(
@@ -270,15 +258,16 @@ function insertPlayers(ctx: Ctx, sessionId: string, playerIds: string[]) {
 }
 
 // Saves a session with its schedule. It starts at once, unless another session of its line is
-// being played or waiting: then it waits, up next, and starts when the ones before it end.
+// being played or waiting: then it waits, up next, and starts when the ones before it end. With
+// `startNow` it does not wait, and is played at the same time as the others.
 function insertSession(
   ctx: Ctx,
   accountId: string,
   clubId: string,
-  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; signupId: string | null; lineId: string | null },
+  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; signupId: string | null; lineId: string | null; startNow?: boolean },
 ): { id: string; status: 'waiting' | 'active' } {
   const id = newId()
-  const waiting = lineBusy(ctx, input.lineId)
+  const waiting = !input.startNow && lineBusy(ctx, input.lineId)
   run(
     ctx.db,
     `INSERT INTO sessions (id, club_id, title, date, format, status, current_match_number, signup_id, line_id, started_at,
@@ -311,42 +300,80 @@ function signupToJoin(ctx: Ctx, clubId: string, input: unknown): string | null {
   return id
 }
 
-export type CloneResult =
-  | { kind: 'created'; id: string; title: string; status: 'waiting' | 'active' }
-  /** Fewer than 5 of its players are still active: choose players in New Session. */
-  | { kind: 'review' }
+export interface PlayingSession {
+  id: string
+  title: string
+  finished: number
+  matchCount: number
+  players: string[]
+}
 
-// Clones a session in one tap: its active players, a new schedule and the next name. On the
-// same day it keeps the sign-up and the line, so it waits behind a session being played; a
-// session of an earlier day is cloned to today, on its own.
-export function cloneSession(ctx: Ctx, accountId: string, sessionId: string): CloneResult {
-  return tx(ctx.db, () => {
-    const source = sessionById(ctx, sessionId)
-    if (!source) throw new AppError('session.notFound')
-    const { club } = requireAdmin(ctx, accountId, source.club_id)
-    const playerIds = all<{ player_id: string }>(
+function loadToClone(ctx: Ctx, accountId: string, sessionId: string) {
+  const source = sessionById(ctx, sessionId)
+  if (!source) throw new AppError('session.notFound')
+  const { club } = requireAdmin(ctx, accountId, source.club_id)
+  const today = todayIn(club.time_zone, ctx.now)
+  // On the same day a clone keeps the sign-up and the line; a session of an earlier day is
+  // cloned to today, on its own.
+  const sameDay = source.date >= today
+  const line = source.line_id ?? source.id
+  return { source, line, date: sameDay ? source.date : today, signupId: sameDay ? source.signup_id : null, lineId: sameDay ? line : null }
+}
+
+// What the review screen of Clone Session starts with: the session's players still in the
+// club, the sessions of its line being played, and whether the clone can wait behind them.
+export function cloneStart(ctx: Ctx, accountId: string, sessionId: string) {
+  const { source, line, date, lineId } = loadToClone(ctx, accountId, sessionId)
+  const playing: PlayingSession[] = all<{ id: string; title: string }>(
+    ctx.db,
+    `SELECT id, title FROM sessions WHERE line_id = ? AND status = 'active' ORDER BY created_at, rowid`,
+    line,
+  ).map(({ id, title }) => ({
+    id,
+    title,
+    finished: finishedCount(ctx, id),
+    matchCount: matchCountOf(ctx, id),
+    players: playersOf(ctx, id),
+  }))
+  return {
+    clubId: source.club_id,
+    date,
+    titlesByDate: titlesByDate(ctx, source.club_id),
+    selected: all<{ player_id: string }>(
       ctx.db,
       `SELECT sp.player_id FROM session_players sp JOIN players p ON p.id = sp.player_id
        WHERE sp.session_id = ? AND p.active = 1 ORDER BY sp.position`,
       sessionId,
-    ).map((r) => r.player_id)
-    if (!formatFor(playerIds.length)) return { kind: 'review' as const }
-    const today = todayIn(club.time_zone, ctx.now)
-    const sameDay = source.date >= today
-    const date = sameDay ? source.date : today
-    const titles = all<{ title: string }>(ctx.db, 'SELECT title FROM sessions WHERE club_id = ? AND date = ?', club.id, date).map(
-      (r) => r.title,
-    )
-    const title = suggestTitle(date, titles)
-    const created = insertSession(ctx, accountId, club.id, {
+    ).map((r) => r.player_id),
+    playing,
+    canWait: lineBusy(ctx, lineId),
+  }
+}
+
+// Saves a reviewed clone. It starts now, at the same time as any session being played, or
+// (`later`) waits behind the sessions of its line; if those ended meanwhile, it starts.
+export function cloneSession(
+  ctx: Ctx,
+  accountId: string,
+  sessionId: string,
+  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown; later: boolean },
+): { id: string; clubId: string; status: 'waiting' | 'active' } {
+  const title = checkTitle(input.title)
+  const date = checkDate(input.date)
+  const { playerIds, schedule } = checkPlayers(input.playerIds, input.schedule)
+  return tx(ctx.db, () => {
+    const { source, signupId, lineId } = loadToClone(ctx, accountId, sessionId)
+    checkActivePlayers(ctx, source.club_id, playerIds)
+    const made = insertSession(ctx, accountId, source.club_id, {
       title,
       date,
       playerIds,
-      schedule: generateSchedule(playerIds),
-      signupId: sameDay ? source.signup_id : null,
-      lineId: sameDay ? (source.line_id ?? source.id) : null,
+      schedule,
+      signupId,
+      lineId,
+      startNow: !input.later,
     })
-    return { kind: 'created' as const, title, ...created }
+    return { ...made, clubId: source.club_id }
   })
 }
 
@@ -391,11 +418,7 @@ export function replaceWaitingSession(
 // What Change Players starts with for a session that is up next.
 export function waitingSessionDraft(ctx: Ctx, accountId: string, sessionId: string) {
   const session = loadWaitingForAdmin(ctx, accountId, sessionId)
-  const players = all<{ player_id: string }>(
-    ctx.db,
-    'SELECT player_id FROM session_players WHERE session_id = ? ORDER BY position',
-    sessionId,
-  ).map((r) => r.player_id)
+  const players = playersOf(ctx, sessionId)
   return { id: session.id, clubId: session.club_id, title: session.title, date: session.date, players }
 }
 
@@ -403,11 +426,7 @@ export function waitingSessionDraft(ctx: Ctx, accountId: string, sessionId: stri
 export function regenerateWaitingSession(ctx: Ctx, accountId: string, sessionId: string) {
   const session = sessionById(ctx, sessionId)
   if (!session) throw new AppError('session.notFound')
-  const players = all<{ player_id: string }>(
-    ctx.db,
-    'SELECT player_id FROM session_players WHERE session_id = ? ORDER BY position',
-    sessionId,
-  ).map((r) => r.player_id)
+  const players = playersOf(ctx, sessionId)
   replaceWaitingSession(ctx, accountId, sessionId, {
     title: session.title,
     date: session.date,
@@ -416,23 +435,36 @@ export function regenerateWaitingSession(ctx: Ctx, accountId: string, sessionId:
   })
 }
 
-// Starts the first session waiting in the line, once none of it is being played. Returns it.
-function startNext(ctx: Ctx, lineId: string | null): string | null {
-  if (!lineId || get(ctx.db, `SELECT 1 FROM sessions WHERE line_id = ? AND status = 'active'`, lineId)) return null
-  const next = get<{ id: string }>(
-    ctx.db,
-    `SELECT id FROM sessions WHERE line_id = ? AND status = 'waiting' ORDER BY created_at, rowid LIMIT 1`,
-    lineId,
-  )
-  if (!next) return null
+function begin(ctx: Ctx, sessionId: string) {
   run(
     ctx.db,
     `UPDATE sessions SET status = 'active', current_match_number = 1, started_at = ?, updated_at = ? WHERE id = ?`,
     ctx.now,
     ctx.now,
-    next.id,
+    sessionId,
   )
-  run(ctx.db, `UPDATE matches SET status = 'current', updated_at = ? WHERE session_id = ? AND match_number = 1`, ctx.now, next.id)
+  run(ctx.db, `UPDATE matches SET status = 'current', updated_at = ? WHERE session_id = ? AND match_number = 1`, ctx.now, sessionId)
+}
+
+// Starts a session that is up next without waiting for the ones ahead of it, which go on.
+export function startWaitingSession(ctx: Ctx, accountId: string, sessionId: string): string {
+  return tx(ctx.db, () => {
+    const session = loadWaitingForAdmin(ctx, accountId, sessionId)
+    begin(ctx, sessionId)
+    return session.club_id
+  })
+}
+
+// Starts the first session waiting in the line, once none ahead of it is being played. Returns it.
+function startNext(ctx: Ctx, lineId: string | null): string | null {
+  if (!lineId) return null
+  const next = get<{ id: string }>(
+    ctx.db,
+    `SELECT id FROM sessions WHERE line_id = ? AND status = 'waiting' ORDER BY created_at, rowid LIMIT 1`,
+    lineId,
+  )
+  if (!next || sessionsAhead(ctx, { id: next.id, line_id: lineId }).length > 0) return null
+  begin(ctx, next.id)
   return next.id
 }
 
@@ -612,10 +644,10 @@ export function endSession(ctx: Ctx, accountId: string, sessionId: string): { cl
 
 // Ends the sessions of the account's clubs that are still active 12 hours after they started,
 // for nights when court time ran out and nobody tapped End Session. Each ends like End Session;
-// one with no finished match is deleted instead, as nothing was played. That also ends the
-// evening: the sessions up next behind it are deleted, as is a session that has waited 12
-// hours without starting. Runs whenever a member uses the app, before they see any session,
-// so no background job is needed.
+// one with no finished match is deleted instead, as nothing was played. When nothing else of
+// its line is being played, that also ends the evening: the sessions up next behind it are
+// deleted, as is a session that has waited 12 hours without starting. Runs whenever a member
+// uses the app, before they see any session, so no background job is needed.
 export function endExpiredSessions(ctx: Ctx, accountId: string): number {
   const due = all<{ id: string; line_id: string | null }>(
     ctx.db,
@@ -624,13 +656,20 @@ export function endExpiredSessions(ctx: Ctx, accountId: string): number {
     accountId,
     ctx.now - AUTO_END_AFTER,
   )
-  for (const { id, line_id } of due) {
+  if (due.length > 0) {
     tx(ctx.db, () => {
-      // Another request may have ended it in the meantime.
-      if (sessionById(ctx, id)?.status !== 'active') return
-      if (finishedCount(ctx, id) === 0) run(ctx.db, 'DELETE FROM sessions WHERE id = ?', id)
-      else completeSession(ctx, id, true)
-      if (line_id) run(ctx.db, `DELETE FROM sessions WHERE line_id = ? AND status = 'waiting'`, line_id)
+      const lines = new Set<string>()
+      for (const { id, line_id } of due) {
+        // Another request may have ended it in the meantime.
+        if (sessionById(ctx, id)?.status !== 'active') continue
+        if (finishedCount(ctx, id) === 0) run(ctx.db, 'DELETE FROM sessions WHERE id = ?', id)
+        else completeSession(ctx, id, true)
+        if (line_id) lines.add(line_id)
+      }
+      for (const line of lines) {
+        if (get(ctx.db, `SELECT 1 FROM sessions WHERE line_id = ? AND status = 'active'`, line)) startNext(ctx, line)
+        else run(ctx.db, `DELETE FROM sessions WHERE line_id = ? AND status = 'waiting'`, line)
+      }
     })
   }
   const stale = run(
@@ -716,8 +755,8 @@ export interface SessionDetail {
     endedAutomatically: boolean
     /** The sign-up the session belongs to, if any. */
     signup: { id: string; date: string; start: string; end: string; venue: string } | null
-    /** While it is up next: the session it starts after. */
-    after: { id: string; title: string } | null
+    /** While it is up next: the titles of the sessions it starts after. */
+    after: string[]
   }
   names: Record<string, string>
   players: string[]
@@ -728,18 +767,33 @@ export interface SessionDetail {
   myPlayerId: string
 }
 
-// The session a waiting one starts after: the one before it in its line still to be finished.
-export function sessionAhead(ctx: Ctx, session: Pick<SessionRow, 'id' | 'line_id'>): { id: string; title: string } | null {
-  if (!session.line_id) return null
+// The titles of the sessions a waiting one starts after: those ahead of it in its line being
+// played, back to the nearest one that is waiting too, whose own turn comes first.
+export function sessionsAhead(ctx: Ctx, session: Pick<SessionRow, 'id' | 'line_id'>): string[] {
+  if (!session.line_id) return []
+  const ahead = all<{ title: string; status: string }>(
+    ctx.db,
+    `SELECT s.title, s.status FROM sessions s, sessions me
+     WHERE me.id = ? AND s.line_id = ? AND s.status IN ('active', 'waiting')
+       AND (s.created_at < me.created_at OR (s.created_at = me.created_at AND s.rowid < me.rowid))
+     ORDER BY s.created_at DESC, s.rowid DESC`,
+    session.id,
+    session.line_id,
+  )
+  const nearestWaiting = ahead.findIndex((s) => s.status === 'waiting')
+  return (nearestWaiting === -1 ? ahead : ahead.slice(0, nearestWaiting + 1)).map((s) => s.title).reverse()
+}
+
+// A clone of the club that is still up next, for the note on the session it was cloned from.
+export function queuedClone(ctx: Ctx, accountId: string, clubId: string, sessionId: unknown): { id: string; title: string } | null {
+  if (typeof sessionId !== 'string' || !sessionId) return null
+  requireMember(ctx, accountId, clubId)
   return (
     get<{ id: string; title: string }>(
       ctx.db,
-      `SELECT s.id, s.title FROM sessions s, sessions me
-       WHERE me.id = ? AND s.line_id = ? AND s.status IN ('active', 'waiting')
-         AND (s.created_at < me.created_at OR (s.created_at = me.created_at AND s.rowid < me.rowid))
-       ORDER BY s.created_at DESC, s.rowid DESC LIMIT 1`,
-      session.id,
-      session.line_id,
+      `SELECT id, title FROM sessions WHERE id = ? AND club_id = ? AND status = 'waiting'`,
+      sessionId,
+      clubId,
     ) ?? null
   )
 }
@@ -766,11 +820,7 @@ export function sessionDetail(ctx: Ctx, accountId: string, sessionId: string): S
   } catch {
     throw new AppError('session.notFound')
   }
-  const players = all<{ player_id: string }>(
-    ctx.db,
-    'SELECT player_id FROM session_players WHERE session_id = ? ORDER BY position',
-    sessionId,
-  ).map((r) => r.player_id)
+  const players = playersOf(ctx, sessionId)
   const rows = all<MatchRow>(ctx.db, 'SELECT * FROM matches WHERE session_id = ? ORDER BY match_number', sessionId)
   const matches = rows.map((row) => toView(row, rows.length, session.current_match_number))
   const finished = matches.filter((m) => m.status === 'finished')
@@ -797,7 +847,7 @@ export function sessionDetail(ctx: Ctx, accountId: string, sessionId: string): S
           : null,
       endedAutomatically: session.ended_automatically === 1,
       signup: signup ? { ...signup } : null,
-      after: session.status === 'waiting' ? sessionAhead(ctx, session) : null,
+      after: session.status === 'waiting' ? sessionsAhead(ctx, session) : [],
     },
     names: playerNames(ctx, session.club_id),
     players,
@@ -882,7 +932,7 @@ export function clubHome(ctx: Ctx, accountId: string, clubId: string) {
   const active = all<SessionRow & { match_count: number }>(
     ctx.db,
     `SELECT s.*, (SELECT COUNT(*) FROM matches m WHERE m.session_id = s.id) AS match_count
-     FROM sessions s WHERE s.club_id = ? AND s.status = 'active' ORDER BY s.date DESC, s.created_at DESC`,
+     FROM sessions s WHERE s.club_id = ? AND s.status = 'active' ORDER BY s.date DESC, s.created_at DESC, s.rowid DESC`,
     clubId,
   )
   const cards: HomeCard[] = active.map((session) => {
@@ -921,16 +971,16 @@ export function clubHome(ctx: Ctx, accountId: string, clubId: string) {
       mine: inSession ? myNextMatch(playOrder(current, unplayed), mine) : null,
     }
   })
-  // Players in the session up next with no match left in the one being played see their first
+  // Players in the session up next with no match left in those being played see their first
   // match in it.
   const next: NextCard[] = []
-  for (const session of active) {
-    const mine = cards.find((c) => c.sessionId === session.id)?.mine
-    if (mine && mine.kind !== 'done') continue
+  for (const line of new Set(active.map((s) => s.line_id ?? s.id))) {
+    const stillPlaying = active.some((s, i) => (s.line_id ?? s.id) === line && cards[i].mine && cards[i].mine.kind !== 'done')
+    if (stillPlaying) continue
     const waiting = get<{ id: string; title: string }>(
       ctx.db,
       `SELECT id, title FROM sessions WHERE line_id = ? AND status = 'waiting' ORDER BY created_at, rowid LIMIT 1`,
-      session.line_id ?? session.id,
+      line,
     )
     if (!waiting) continue
     const first = get<{ n: number | null; total: number }>(
