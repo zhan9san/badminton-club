@@ -12,18 +12,35 @@ export const FORMATS = {
   8: { id: 'eight_players_one_court_doubles_eight_matches', players: 8, matchCount: 8, appearances: 4 },
 } as const
 
-export type FormatId = (typeof FORMATS)[keyof typeof FORMATS]['id']
+// How six players take turns resting. No schedule can have both: when everyone plays two and
+// rests one, the two who rest together do so every time.
+export const ROTATIONS = ['steady', 'mixed'] as const
+export type Rotation = (typeof ROTATIONS)[number]
+
+const MIXED_SIX = { ...FORMATS[6], id: 'six_players_one_court_doubles_nine_matches_mixed' } as const
+
+export type FormatId = Format['id']
 
 const PLAYER_COUNT_ERROR = 'Select 5 to 8 different players.'
 
-type Format = (typeof FORMATS)[keyof typeof FORMATS]
+type Format = (typeof FORMATS)[keyof typeof FORMATS] | typeof MIXED_SIX
 
-export function formatFor(playerCount: number): Format | null {
+export function hasRotationChoice(playerCount: number): boolean {
+  return playerCount === 6
+}
+
+// The rotation only matters for six players; other numbers have one format.
+export function formatFor(playerCount: number, rotation: Rotation = 'steady'): Format | null {
+  if (hasRotationChoice(playerCount) && rotation === 'mixed') return MIXED_SIX
   return (FORMATS as Record<number, Format | undefined>)[playerCount] ?? null
 }
 
 export function playerCountOf(formatId: string): number {
-  return Object.values(FORMATS).find((format) => format.id === formatId)?.players ?? 0
+  return [...Object.values(FORMATS), MIXED_SIX].find((format) => format.id === formatId)?.players ?? 0
+}
+
+export function rotationOf(formatId: string): Rotation {
+  return formatId === MIXED_SIX.id ? 'mixed' : 'steady'
 }
 
 function shuffle<T>(list: T[], random: Random): T[] {
@@ -55,7 +72,7 @@ function fivePlayerSchedule(playerIds: string[], random: Random): ScheduledMatch
   return shuffle(matches, random)
 }
 
-// Six players: three fixed pairs take turns sitting out (X, Y, Z, X, Y, Z, ...),
+// Six players, steady rhythm: three fixed pairs take turns sitting out (X, Y, Z, X, Y, Z, ...),
 // so nobody sits out twice in a row or plays more than two in a row. Each group
 // of four plays its three possible splits once. The split where the two fixed
 // pairs face each other repeats those pairs as teammates; these three "repeat"
@@ -109,6 +126,27 @@ function sixPlayerSchedule(playerIds: string[], random: Random): ScheduledMatch[
   return matches
 }
 
+// Six players, mixed opponents: each number is a player's place after shuffling. No two players
+// sit out together twice, everyone faces everyone two or three times, and no schedule like that
+// has fewer runs of three matches in a row (four). It is as good played from last to first.
+const MIXED_SIX_MATCHES = [
+  [2, 3, 4, 5],
+  [0, 4, 1, 5],
+  [1, 2, 3, 5],
+  [0, 2, 3, 4],
+  [0, 3, 1, 5],
+  [1, 4, 2, 5],
+  [0, 4, 1, 3],
+  [0, 5, 2, 3],
+  [0, 1, 2, 4],
+]
+
+function mixedSixPlayerSchedule(playerIds: string[], random: Random): ScheduledMatch[] {
+  const p = shuffle(playerIds, random)
+  const matches = MIXED_SIX_MATCHES.map(([a, b, c, d]) => orient([p[a], p[b]], [p[c], p[d]], random))
+  return random() < 0.5 ? matches : matches.reverse()
+}
+
 // Seven and eight players: the players sit in a circle, and in match i the
 // players at places i and i + 1 partner against those at i + 2 and i + 4
 // (seven) or i + 2 and i + 5 (eight). Teammates are always one place apart, or
@@ -122,7 +160,11 @@ function rotationSchedule(playerIds: string[], random: Random): ScheduledMatch[]
   return p.map((_, i) => orient([at(i), at(i + 1)], [at(i + 2), at(i + far)], random))
 }
 
-export function generateSchedule(playerIds: string[], random: Random = Math.random): ScheduledMatch[] {
+export function generateSchedule(
+  playerIds: string[],
+  random: Random = Math.random,
+  rotation: Rotation = 'steady',
+): ScheduledMatch[] {
   if (new Set(playerIds).size !== playerIds.length || !formatFor(playerIds.length)) {
     throw new Error(PLAYER_COUNT_ERROR)
   }
@@ -130,18 +172,40 @@ export function generateSchedule(playerIds: string[], random: Random = Math.rand
     playerIds.length === 5
       ? fivePlayerSchedule(playerIds, random)
       : playerIds.length === 6
-        ? sixPlayerSchedule(playerIds, random)
+        ? (rotation === 'mixed' ? mixedSixPlayerSchedule : sixPlayerSchedule)(playerIds, random)
         : rotationSchedule(playerIds, random)
-  const check = validateSchedule(playerIds, matches)
+  const check = validateSchedule(playerIds, matches, rotation)
   if (!check.ok) throw new Error(`Generated schedule is invalid: ${check.errors.join(' ')}`)
   return matches
+}
+
+// Mixed opponents: no two players sit out together twice, and everyone faces everyone two or
+// three times.
+function mixedErrors(ids: string[], matches: ScheduledMatch[]): string[] {
+  const errors: string[] = []
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const [x, y] = [ids[i], ids[j]]
+      const resting = matches.filter((m) => ![...m.teamA, ...m.teamB].some((id) => id === x || id === y)).length
+      const facing = matches.filter(
+        (m) => (m.teamA.includes(x) && m.teamB.includes(y)) || (m.teamA.includes(y) && m.teamB.includes(x)),
+      ).length
+      if (resting > 1) errors.push(`Pair ${pairKey(x, y)} sit out together ${resting} times.`)
+      if (facing < 2 || facing > 3) errors.push(`Pair ${pairKey(x, y)} are opponents ${facing} times; it must be 2 or 3.`)
+    }
+  }
+  return errors
 }
 
 function pairKey(x: string, y: string): string {
   return x < y ? `${x}|${y}` : `${y}|${x}`
 }
 
-export function validateSchedule(playerIds: string[], matches: unknown): { ok: boolean; errors: string[] } {
+export function validateSchedule(
+  playerIds: string[],
+  matches: unknown,
+  rotation: Rotation = 'steady',
+): { ok: boolean; errors: string[] } {
   const ids = Array.isArray(playerIds) ? playerIds : []
   const format = formatFor(ids.length)
   if (!format || new Set(ids).size !== ids.length) {
@@ -206,6 +270,7 @@ export function validateSchedule(playerIds: string[], matches: unknown): { ok: b
       }
     }
     if (repeats !== 3) errors.push(`There are ${repeats} repeated teammate pairs instead of 3.`)
+    if (rotation === 'mixed') errors.push(...mixedErrors(ids, list))
   } else {
     for (const [key, at] of pairMatches) {
       if (at.length > 1) errors.push(`Pair ${key} are teammates ${at.length} times; it must be at most once.`)

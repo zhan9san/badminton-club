@@ -3,11 +3,12 @@
 import { useState, useTransition } from 'react'
 import { confirmSessionAction, quickAddPlayerAction, replaceWaitingSessionAction } from '@/app/actions/sessions'
 import { useT } from '@/components/I18nProvider'
+import { RotationChoice } from '@/components/RotationChoice'
 import { ScheduleList } from '@/components/ScheduleList'
 import { cx, ui } from '@/components/ui'
 import { useReach } from '@/components/useReach'
 import { suggestTitle } from '@/lib/domain/names'
-import { formatFor, generateSchedule, type ScheduledMatch } from '@/lib/domain/schedule'
+import { formatFor, generateSchedule, hasRotationChoice, type Rotation, type ScheduledMatch } from '@/lib/domain/schedule'
 
 interface Player {
   id: string
@@ -33,7 +34,7 @@ export function NewSession({
   /** The sign-up the session will belong to. */
   signupId?: string
   /** The session up next whose players change. */
-  replace?: { sessionId: string; title: string }
+  replace?: { sessionId: string; title: string; rotation: Rotation }
 }) {
   const { t } = useT()
   const [players, setPlayers] = useState(initial)
@@ -43,6 +44,7 @@ export function NewSession({
   const [ownTitle, setOwnTitle] = useState(!!replace)
   const [date, setDate] = useState(today)
   const [selected, setSelected] = useState<string[]>(preselected)
+  const [rotation, setRotation] = useState<Rotation>(replace?.rotation ?? 'steady')
   const [newName, setNewName] = useState('')
   const [adding, setAdding] = useState(false)
   const [schedule, setSchedule] = useState<ScheduledMatch[] | null>(null)
@@ -74,14 +76,14 @@ export function NewSession({
     setError(null)
     if (!title.trim()) return setError(t('title.required'))
     if (!format) return setError(t('session.playerCount'))
-    setSchedule(generateSchedule(selected))
+    setSchedule(generateSchedule(selected, Math.random, rotation))
   }
 
   function confirm() {
     if (!schedule) return
     setError(null)
     startTransition(async () => {
-      const input = { title, date, playerIds: selected, schedule }
+      const input = { title, date, playerIds: selected, schedule, rotation }
       const result = await reach(() =>
         replace ? replaceWaitingSessionAction(replace.sessionId, input) : confirmSessionAction(clubId, { ...input, signupId }),
       )
@@ -94,9 +96,12 @@ export function NewSession({
       <div>
         <h1 className={ui.h1}>{t('review.title')}</h1>
         <p className="mb-1 font-medium">{title}</p>
-        <p className={cx(ui.muted, 'mb-3')}>
-          {date} · {t('format.summary', { players: selected.length, matches: schedule.length })}
-        </p>
+        <div className={cx(ui.muted, 'mb-3')}>
+          <p>
+            {date} · {t('format.summary', { players: selected.length, matches: schedule.length })}
+          </p>
+          {hasRotationChoice(selected.length) && <p>{t('review.rotation', { rotation: t(`rotation.${rotation}`) })}</p>}
+        </div>
         <ScheduleList schedule={schedule} names={names} />
         <p className={cx(ui.muted, 'mt-3')}>{t('review.note')}</p>
         {error && (
@@ -105,7 +110,7 @@ export function NewSession({
           </p>
         )}
         <div className="mt-4 grid gap-2">
-          <button type="button" className={cx(ui.button, ui.secondary)} onClick={() => setSchedule(generateSchedule(selected))}>
+          <button type="button" className={cx(ui.button, ui.secondary)} onClick={generate}>
             {t('review.regenerate')}
           </button>
           <button type="button" className={cx(ui.button, ui.secondary)} onClick={() => setSchedule(null)}>
@@ -195,6 +200,7 @@ export function NewSession({
           {t('newSession.addPlayer')}
         </button>
       )}
+      {hasRotationChoice(selected.length) && <RotationChoice value={rotation} onChange={setRotation} />}
       {error && (
         <p role="alert" className={ui.error}>
           {error}

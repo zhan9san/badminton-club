@@ -375,6 +375,19 @@ same time, for example on two courts (Section 10.13).
 - Three teammate pairings repeat because nine matches contain eighteen
   teammate slots while six players have only fifteen unique pairs
 
+The administrator chooses how the six players take turns resting:
+
+- `Steady rhythm` (`节奏固定`), chosen by default: everyone always plays two
+  matches and rests one. The same two players rest together every time, so
+  they face each other four times and everyone else twice.
+- `Mixed opponents` (`对手多样`): a player rests with someone different each
+  time, and faces everyone two or three times. A player may play three
+  matches in a row.
+
+One schedule cannot do both: when everyone plays two and rests one, two
+players who rest together once do so every time. Other numbers of players have
+no fixed resting pairs, so they have no such choice.
+
 ### 9.3 Seven Players
 
 - One court
@@ -418,13 +431,15 @@ contains the two pairs of each match.
    leaving it. The duplicate-name rule applies, and the new player stays in the
    club for future sessions. When the session is started from a sign-up
    (Section 10.11), the players who signed up are already selected.
-4. The app selects the matching format automatically.
+4. The app selects the matching format automatically. While exactly six
+   players are selected, the administrator also chooses the rotation
+   (Section 9.2); `Steady rhythm` is already chosen.
 5. The administrator taps `Generate Full Schedule`.
 6. The app generates every match of the session before play starts.
 7. The administrator reviews the complete schedule.
 8. Before confirming, the administrator may regenerate the whole schedule or go
-   back to change players. Nothing is saved until confirmation; leaving the
-   screen discards the draft.
+   back to change players or the rotation. Nothing is saved until confirmation;
+   leaving the screen discards the draft.
 9. The administrator taps `Confirm and Start`. The session and all of its
    matches are saved, the session becomes `active`, and match 1 becomes
    `current`. A session of a sign-up whose earlier session is still being
@@ -668,9 +683,12 @@ has left or arrived, and chooses whether the clone starts now or waits.
      `Edit name and date` changes either.
    - The matches are already generated, as in Section 10.1, so the pairs
      differ from the original's. Scores are never copied.
-3. Ticking or unticking a player generates new matches at once.
-   `+ Add players` offers the club's other players and adds a new one by name.
-   `Generate Again` gives different matches, as often as wanted.
+   - The rotation of six players (Section 9.2) is that of the cloned session.
+     Sessions from before the choice existed have a `Steady rhythm`.
+3. Ticking or unticking a player, or changing the rotation, generates new
+   matches at once. `+ Add players` offers the club's other players and adds a
+   new one by name. `Generate Again` gives different matches, as often as
+   wanted.
 4. With fewer than 5 or more than 8 players ticked there are no matches, the
    buttons to confirm are disabled, and the screen says why. A session with
    fewer than 5 active players left opens the same screen, to add more.
@@ -966,12 +984,23 @@ Session name: 2026-12-16 01
 Date: 2026-12-16
 Selected players: 5 to 8
 [ + Add new player ]
+Rotation
+(o) Steady rhythm
+    Always play 2, rest 1. The same two players rest together.
+( ) Mixed opponents
+    Rest with someone different each time. You may play 3 in a row.
 [ Generate Full Schedule ]
 ```
+
+`Rotation` (`轮换方式`) is shown only while exactly six players are selected.
+
+Picture: New Session, in [issue #31].
 
 ### 11.9 Schedule Review
 
 ```text
+2026-12-16 · 6 players · 1 court · doubles · 9 matches
+Rotation: Steady rhythm
       Jack        Kevin
 (1)    Amy   vs   Tony
 (2)   ...
@@ -981,7 +1010,12 @@ Selected players: 5 to 8
 [ Confirm and Start ]
 ```
 
-`Clone Session` (Section 10.12) has the players and the matches on one screen.
+The rotation is named only for six players.
+
+Picture: Schedule Review, in [issue #31].
+
+`Clone Session` (Section 10.12) has the players and the matches on one screen,
+with `Rotation` between them while exactly six players are ticked.
 Here Tony has left while the first session is still being played:
 
 ```text
@@ -1565,6 +1599,11 @@ For six selected players, the nine-match schedule must satisfy:
   schedule.
 - No teammate pair appears more than twice.
 
+With `Mixed opponents` it must also satisfy:
+
+- No two players sit out together more than once.
+- Every two players face each other two or three times.
+
 ### 12.4 Seven-Player Acceptance Rule
 
 For seven selected players, the seven-match schedule must satisfy:
@@ -2035,6 +2074,13 @@ catches pull requests that pass alone but break together.
 - [ ] No player sits out two matches in a row or plays more than three in a
   row.
 - [ ] Repeated teammate pairs do not play back to back.
+- [ ] The choice of rotation is shown only while exactly six players are
+  selected, with `Steady rhythm` chosen.
+- [ ] With `Steady rhythm`, nobody plays more than two in a row.
+- [ ] With `Mixed opponents`, no two players sit out together twice, and every
+  two players face each other two or three times.
+- [ ] A clone, `Change Players` and a new schedule for a session up next keep
+  the session's rotation.
 
 ### 23.7 Seven- and Eight-Player Schedules
 
@@ -2270,3 +2316,4 @@ catches pull requests that pass alone but break together.
 - Exporting usage data
 
 [issue #21]: https://github.com/zhan9san/badminton-club/issues/21
+[issue #31]: https://github.com/zhan9san/badminton-club/issues/31

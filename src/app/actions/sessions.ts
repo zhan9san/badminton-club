@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { redirect, RedirectType } from 'next/navigation'
-import type { ScheduledMatch } from '@/lib/domain/schedule'
+import type { Rotation, ScheduledMatch } from '@/lib/domain/schedule'
 import { addPlayer } from '@/lib/server/clubs'
 import {
   cloneSession,
@@ -38,7 +38,7 @@ export async function quickAddPlayerAction(clubId: string, name: string): Promis
 
 export async function confirmSessionAction(
   clubId: string,
-  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; signupId?: string },
+  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; rotation: Rotation; signupId?: string },
 ): Promise<ActionState> {
   let sessionId = ''
   const result = await act(async () => {
@@ -137,7 +137,7 @@ export async function deleteSessionAction(_: ActionState | null, form: FormData)
 // was cloned from, which links to it. Either replaces the review screen in the history.
 export async function cloneSessionAction(
   sessionId: string,
-  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; later: boolean },
+  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; rotation: Rotation; later: boolean },
 ): Promise<ActionState> {
   let clone: ReturnType<typeof cloneSession> | null = null
   const result = await act(async () => {
@@ -163,7 +163,7 @@ export async function startWaitingSessionAction(_: ActionState | null, form: For
 
 export async function replaceWaitingSessionAction(
   sessionId: string,
-  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[] },
+  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; rotation: Rotation },
 ): Promise<ActionState> {
   let clubId = ''
   const result = await act(async () => {

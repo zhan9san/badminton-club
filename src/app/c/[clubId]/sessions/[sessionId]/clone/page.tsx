@@ -24,7 +24,8 @@ export default async function CloneSessionPage({ params }: { params: Promise<{ c
         date={start.date}
         titlesByDate={start.titlesByDate}
         selected={start.selected}
-        schedule={formatFor(start.selected.length) ? generateSchedule(start.selected) : null}
+        schedule={formatFor(start.selected.length) ? generateSchedule(start.selected, Math.random, start.rotation) : null}
+        rotation={start.rotation}
         playing={start.playing}
         canWait={start.canWait}
       />

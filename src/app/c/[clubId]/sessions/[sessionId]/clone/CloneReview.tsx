@@ -4,11 +4,12 @@ import { RefreshCw } from 'lucide-react'
 import { useState, useTransition } from 'react'
 import { cloneSessionAction, quickAddPlayerAction } from '@/app/actions/sessions'
 import { useT } from '@/components/I18nProvider'
+import { RotationChoice } from '@/components/RotationChoice'
 import { ScheduleList } from '@/components/ScheduleList'
 import { cx, ui } from '@/components/ui'
 import { useReach } from '@/components/useReach'
 import { suggestTitle } from '@/lib/domain/names'
-import { formatFor, generateSchedule, type ScheduledMatch } from '@/lib/domain/schedule'
+import { formatFor, generateSchedule, hasRotationChoice, type Rotation, type ScheduledMatch } from '@/lib/domain/schedule'
 import type { PlayingSession } from '@/lib/server/sessions'
 
 interface Player {
@@ -26,6 +27,7 @@ export function CloneReview({
   titlesByDate,
   selected: preselected,
   schedule: initialSchedule,
+  rotation: initialRotation,
   playing,
   canWait,
 }: {
@@ -39,6 +41,8 @@ export function CloneReview({
   selected: string[]
   /** Made on the server, so the page and the browser start with the same matches. */
   schedule: ScheduledMatch[] | null
+  /** That of the session being cloned. */
+  rotation: Rotation
   /** The related sessions being played now. */
   playing: PlayingSession[]
   canWait: boolean
@@ -55,6 +59,7 @@ export function CloneReview({
   const [shown, setShown] = useState(preselected)
   const [selected, setSelected] = useState(preselected)
   const [schedule, setSchedule] = useState(initialSchedule)
+  const [rotation, setRotation] = useState(initialRotation)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -65,7 +70,12 @@ export function CloneReview({
 
   function choose(ids: string[]) {
     setSelected(ids)
-    setSchedule(formatFor(ids.length) ? generateSchedule(ids) : null)
+    setSchedule(formatFor(ids.length) ? generateSchedule(ids, Math.random, rotation) : null)
+  }
+
+  function rotate(next: Rotation) {
+    setRotation(next)
+    setSchedule(generateSchedule(selected, Math.random, next))
   }
 
   function add(id: string) {
@@ -90,7 +100,7 @@ export function CloneReview({
     if (!schedule) return
     setError(null)
     startTransition(async () => {
-      const result = await reach(() => cloneSessionAction(sessionId, { title, date, playerIds: selected, schedule, later }))
+      const result = await reach(() => cloneSessionAction(sessionId, { title, date, playerIds: selected, schedule, rotation, later }))
       if (result?.error) setError(result.error)
     })
   }
@@ -214,6 +224,12 @@ export function CloneReview({
         </button>
       )}
 
+      {hasRotationChoice(selected.length) && (
+        <div className="mt-5">
+          <RotationChoice value={rotation} onChange={rotate} />
+        </div>
+      )}
+
       {schedule && (
         <>
           <div className="mt-6 mb-2 flex items-center justify-between gap-3">
@@ -221,7 +237,7 @@ export function CloneReview({
             <button
               type="button"
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium"
-              onClick={() => setSchedule(generateSchedule(selected))}
+              onClick={() => setSchedule(generateSchedule(selected, Math.random, rotation))}
             >
               <RefreshCw aria-hidden className="size-4" />
               {t('session.regenerate')}

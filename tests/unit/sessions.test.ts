@@ -23,6 +23,7 @@ import {
   saveResult,
   sessionDetail,
   startWaitingSession,
+  waitingSessionDraft,
 } from '@/lib/server/sessions'
 import { makeClub, makeMember, testCtx } from './helpers'
 
@@ -582,6 +583,30 @@ describe('clone and up next', () => {
     playAll(ctx, club.admin.accountId, club.sessionId)
     expect(code(() => regenerateWaitingSession(ctx, club.admin.accountId, made.id))).toBe('session.alreadyStarted')
     expect(code(() => replaceWaitingSession(ctx, club.admin.accountId, made.id, input))).toBe('session.alreadyStarted')
+  })
+
+  test('a mixed rotation is kept by a clone, a new schedule and Change Players, and is steady by default', () => {
+    const ctx = testCtx()
+    const club = setup(ctx)
+    const admin = club.admin.accountId
+    expect(cloneStart(ctx, admin, club.sessionId).rotation).toBe('steady')
+    const input = {
+      title: 'Mixed',
+      date: '2026-12-16',
+      playerIds: club.playerIds,
+      schedule: generateSchedule(club.playerIds, Math.random, 'mixed'),
+      rotation: 'mixed',
+      later: true,
+    }
+    const steady = { ...input, schedule: generateSchedule(club.playerIds) }
+    expect(code(() => cloneSession(ctx, admin, club.sessionId, steady))).toBe('session.invalidSchedule')
+    const made = cloneSession(ctx, admin, club.sessionId, input)
+    expect(sessionDetail(ctx, admin, made.id).session.playerCount).toBe(6)
+    expect(cloneStart(ctx, admin, made.id).rotation).toBe('mixed')
+    regenerateWaitingSession(ctx, admin, made.id)
+    expect(waitingSessionDraft(ctx, admin, made.id).rotation).toBe('mixed')
+    replaceWaitingSession(ctx, admin, made.id, { ...steady, rotation: 'steady' })
+    expect(waitingSessionDraft(ctx, admin, made.id).rotation).toBe('steady')
   })
 
   test("Home's card shows the pairs of the match being played and how many matches are done", () => {
