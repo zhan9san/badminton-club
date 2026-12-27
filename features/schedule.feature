@@ -23,6 +23,44 @@ Feature: Schedule generation
     And no player sits out two matches in a row or plays more than three in a row
     And repeated teammate pairs do not play back to back
 
+  Scenario: Six players rest in a steady rhythm unless the admin chooses mixed opponents
+    When I start a new session "Six" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    Then the rotation "Steady rhythm" is chosen
+    When I click "Generate Full Schedule"
+    Then I see "Rotation: Steady rhythm"
+    And the same pairs sit out together in the schedule
+    When I click "Back"
+    And I choose the rotation "Mixed opponents"
+    And I click "Generate Full Schedule"
+    Then I see "Rotation: Mixed opponents"
+    And no two players sit out together twice in the schedule
+    And each player plays 6 matches in the schedule
+    And no player sits out two matches in a row or plays more than three in a row
+    When I click "Regenerate Schedule"
+    Then no two players sit out together twice in the schedule
+
+  Scenario: A clone keeps the rotation, which can be changed
+    When I start a new session "Six" with players "Jack, Amy, Kevin, Tony, Wang, Zhe"
+    And I choose the rotation "Mixed opponents"
+    And I click "Generate Full Schedule"
+    And I click "Confirm and Start"
+    And I click "Clone Session"
+    Then the rotation "Mixed opponents" is chosen
+    And no two players sit out together twice in the schedule
+    When I choose the rotation "Steady rhythm"
+    Then the same pairs sit out together in the schedule
+
+  Scenario Outline: Only six players have a choice of rotation
+    When I start a new session "Other" with players "<players>"
+    Then there is no choice of rotation
+
+    Examples:
+      | players                                     |
+      | Jack, Amy, Kevin, Tony                      |
+      | Jack, Amy, Kevin, Tony, Wang                |
+      | Jack, Amy, Kevin, Tony, Wang, Zhe, Li       |
+      | Jack, Amy, Kevin, Tony, Wang, Zhe, Li, Ming |
+
   Scenario: Seven players get seven matches; each plays four; nobody has the same teammate twice
     When I start a new session "Seven" with players "Jack, Amy, Kevin, Tony, Wang, Zhe, Li"
     And I click "Generate Full Schedule"

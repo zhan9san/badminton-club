@@ -1,7 +1,7 @@
 import { dateTimeIn, isValidDate, todayIn } from '@/lib/domain/format'
 import { myNextMatch, playOrder, type MyNext } from '@/lib/domain/homeCard'
 import { MAX_TITLE_LENGTH, validateName } from '@/lib/domain/names'
-import { generateSchedule, validateSchedule, formatFor, playerCountOf, type ScheduledMatch } from '@/lib/domain/schedule'
+import { generateSchedule, validateSchedule, formatFor, playerCountOf, rotationOf, type Rotation, type ScheduledMatch } from '@/lib/domain/schedule'
 import { validateScores, type Side } from '@/lib/domain/scores'
 import { computeStandings, type StandingRow } from '@/lib/domain/standings'
 import { playerNames, requireAdmin, requireMember, pendingRequestCount, type PlayerRow } from './clubs'
@@ -168,27 +168,33 @@ export function confirmSession(
   ctx: Ctx,
   accountId: string,
   clubId: string,
-  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown; signupId?: unknown },
+  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown; rotation?: unknown; signupId?: unknown },
 ): string {
   const title = checkTitle(input.title)
   const date = checkDate(input.date)
-  const { playerIds, schedule } = checkPlayers(input.playerIds, input.schedule)
+  const { playerIds, schedule, format } = checkPlayers(input)
 
   return tx(ctx.db, () => {
     requireAdmin(ctx, accountId, clubId)
     checkActivePlayers(ctx, clubId, playerIds)
     const signupId = signupToJoin(ctx, clubId, input.signupId)
-    return insertSession(ctx, accountId, clubId, { title, date, playerIds, schedule, signupId, lineId: signupLine(ctx, signupId) })
+    return insertSession(ctx, accountId, clubId, { title, date, playerIds, schedule, format, signupId, lineId: signupLine(ctx, signupId) })
       .id
   })
 }
 
-function checkPlayers(input: unknown, scheduleInput: unknown): { playerIds: string[]; schedule: ScheduledMatch[] } {
-  const playerIds = Array.isArray(input) ? input.map(String) : []
-  const format = formatFor(playerIds.length)
+function checkPlayers(input: { playerIds: unknown; schedule: unknown; rotation?: unknown }): {
+  playerIds: string[]
+  schedule: ScheduledMatch[]
+  format: string
+} {
+  const playerIds = Array.isArray(input.playerIds) ? input.playerIds.map(String) : []
+  // A page opened before the choice existed sends no rotation; its schedules are steady.
+  const rotation: Rotation = input.rotation === 'mixed' ? 'mixed' : 'steady'
+  const format = formatFor(playerIds.length, rotation)
   if (!format || new Set(playerIds).size !== playerIds.length) throw new AppError('session.playerCount')
-  if (!validateSchedule(playerIds, scheduleInput).ok) throw new AppError('session.invalidSchedule')
-  return { playerIds, schedule: scheduleInput as ScheduledMatch[] }
+  if (!validateSchedule(playerIds, input.schedule, rotation).ok) throw new AppError('session.invalidSchedule')
+  return { playerIds, schedule: input.schedule as ScheduledMatch[], format: format.id }
 }
 
 function checkActivePlayers(ctx: Ctx, clubId: string, playerIds: string[]) {
@@ -264,7 +270,7 @@ function insertSession(
   ctx: Ctx,
   accountId: string,
   clubId: string,
-  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; signupId: string | null; lineId: string | null; startNow?: boolean },
+  input: { title: string; date: string; playerIds: string[]; schedule: ScheduledMatch[]; format: string; signupId: string | null; lineId: string | null; startNow?: boolean },
 ): { id: string; status: 'waiting' | 'active' } {
   const id = newId()
   const waiting = !input.startNow && lineBusy(ctx, input.lineId)
@@ -277,7 +283,7 @@ function insertSession(
     clubId,
     input.title,
     input.date,
-    formatFor(input.playerIds.length)!.id,
+    input.format,
     waiting ? 'waiting' : 'active',
     waiting ? null : 1,
     input.signupId,
@@ -345,6 +351,7 @@ export function cloneStart(ctx: Ctx, accountId: string, sessionId: string) {
        WHERE sp.session_id = ? AND p.active = 1 ORDER BY sp.position`,
       sessionId,
     ).map((r) => r.player_id),
+    rotation: rotationOf(source.format),
     playing,
     canWait: lineBusy(ctx, lineId),
   }
@@ -356,11 +363,11 @@ export function cloneSession(
   ctx: Ctx,
   accountId: string,
   sessionId: string,
-  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown; later: boolean },
+  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown; rotation?: unknown; later: boolean },
 ): { id: string; clubId: string; status: 'waiting' | 'active' } {
   const title = checkTitle(input.title)
   const date = checkDate(input.date)
-  const { playerIds, schedule } = checkPlayers(input.playerIds, input.schedule)
+  const { playerIds, schedule, format } = checkPlayers(input)
   return tx(ctx.db, () => {
     const { source, signupId, lineId } = loadToClone(ctx, accountId, sessionId)
     checkActivePlayers(ctx, source.club_id, playerIds)
@@ -369,6 +376,7 @@ export function cloneSession(
       date,
       playerIds,
       schedule,
+      format,
       signupId,
       lineId,
       startNow: !input.later,
@@ -390,11 +398,11 @@ export function replaceWaitingSession(
   ctx: Ctx,
   accountId: string,
   sessionId: string,
-  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown },
+  input: { title: unknown; date: unknown; playerIds: unknown; schedule: unknown; rotation?: unknown },
 ): string {
   const title = checkTitle(input.title)
   const date = checkDate(input.date)
-  const { playerIds, schedule } = checkPlayers(input.playerIds, input.schedule)
+  const { playerIds, schedule, format } = checkPlayers(input)
   return tx(ctx.db, () => {
     const session = loadWaitingForAdmin(ctx, accountId, sessionId)
     checkActivePlayers(ctx, session.club_id, playerIds)
@@ -405,7 +413,7 @@ export function replaceWaitingSession(
       'UPDATE sessions SET title = ?, date = ?, format = ?, updated_at = ? WHERE id = ?',
       title,
       date,
-      formatFor(playerIds.length)!.id,
+      format,
       ctx.now,
       sessionId,
     )
@@ -419,19 +427,21 @@ export function replaceWaitingSession(
 export function waitingSessionDraft(ctx: Ctx, accountId: string, sessionId: string) {
   const session = loadWaitingForAdmin(ctx, accountId, sessionId)
   const players = playersOf(ctx, sessionId)
-  return { id: session.id, clubId: session.club_id, title: session.title, date: session.date, players }
+  return { id: session.id, clubId: session.club_id, title: session.title, date: session.date, players, rotation: rotationOf(session.format) }
 }
 
-// A new schedule for a session that is up next, with the same players.
+// A new schedule for a session that is up next, with the same players and rotation.
 export function regenerateWaitingSession(ctx: Ctx, accountId: string, sessionId: string) {
   const session = sessionById(ctx, sessionId)
   if (!session) throw new AppError('session.notFound')
   const players = playersOf(ctx, sessionId)
+  const rotation = rotationOf(session.format)
   replaceWaitingSession(ctx, accountId, sessionId, {
     title: session.title,
     date: session.date,
     playerIds: players,
-    schedule: generateSchedule(players),
+    schedule: generateSchedule(players, Math.random, rotation),
+    rotation,
   })
 }
 

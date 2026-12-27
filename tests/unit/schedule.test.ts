@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { generateSchedule, validateSchedule, type ScheduledMatch } from '@/lib/domain/schedule'
+import { formatFor, generateSchedule, playerCountOf, rotationOf, validateSchedule, type ScheduledMatch } from '@/lib/domain/schedule'
 
 const FIVE = ['jack', 'amy', 'kevin', 'tony', 'wang']
 const SIX = [...FIVE, 'zhe']
@@ -89,6 +89,45 @@ describe('schedule', () => {
         for (let k = 1; k < list.length; k++) expect(list[k] - list[k - 1]).not.toBe(1)
       }
     }
+  })
+
+  test('six players, mixed: nobody rests with the same player twice, and everyone faces everyone 2 or 3 times', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const matches = generateSchedule(SIX, seeded(seed), 'mixed')
+      expect(matches).toHaveLength(9)
+      const resting = matches.map((m) => SIX.filter((id) => ![...m.teamA, ...m.teamB].includes(id)).sort().join('|'))
+      expect(new Set(resting).size).toBe(9)
+      for (const id of SIX) {
+        expect(resting.filter((pair) => pair.split('|').includes(id))).toHaveLength(3)
+        const { rest, play } = longestRuns(matches, id)
+        expect(rest).toBe(1)
+        expect(play).toBeLessThanOrEqual(3)
+        for (const other of SIX.filter((x) => x !== id)) {
+          const facing = matches.filter((m) => [m.teamA, m.teamB].some((t) => t.includes(id) && !t.includes(other)) && [m.teamA, m.teamB].some((t) => t.includes(other) && !t.includes(id)))
+          expect([2, 3]).toContain(facing.length)
+        }
+      }
+      const counts = teammateCounts(matches)
+      expect(counts.size).toBe(15)
+      expect([...counts.values()].filter((c) => c === 2)).toHaveLength(3)
+    }
+  })
+
+  test('six players, steady: everyone plays at most two in a row, and the same pairs rest together', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const matches = generateSchedule(SIX, seeded(seed))
+      for (const id of SIX) expect(longestRuns(matches, id)).toEqual({ rest: 1, play: 2 })
+      const resting = matches.map((m) => SIX.filter((id) => ![...m.teamA, ...m.teamB].includes(id)).join('|'))
+      expect(new Set(resting).size).toBe(3)
+    }
+  })
+
+  test('a steady schedule is refused as mixed; the format remembers the rotation of six players only', () => {
+    expect(validateSchedule(SIX, generateSchedule(SIX, seeded(2)), 'mixed').ok).toBe(false)
+    expect(rotationOf(formatFor(6, 'mixed')!.id)).toBe('mixed')
+    expect(rotationOf(formatFor(6)!.id)).toBe('steady')
+    expect(playerCountOf(formatFor(6, 'mixed')!.id)).toBe(6)
+    expect(formatFor(5, 'mixed')).toBe(formatFor(5))
   })
 
   test.each([

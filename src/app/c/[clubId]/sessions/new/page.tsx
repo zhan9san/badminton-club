@@ -33,7 +33,7 @@ export default async function NewSessionPage({
           today={draft.date}
           titlesByDate={{}}
           selected={draft.players}
-          replace={{ sessionId: draft.id, title: draft.title }}
+          replace={{ sessionId: draft.id, title: draft.title, rotation: draft.rotation }}
         />
       </main>
     )

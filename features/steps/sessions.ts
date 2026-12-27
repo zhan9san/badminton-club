@@ -251,6 +251,33 @@ Then('repeated teammate pairs do not play back to back', async ({ world }) => {
   }
 })
 
+async function restingPairs(page: Page): Promise<string[]> {
+  const matches = await reviewedSchedule(page)
+  const players = [...new Set(matches.flatMap((m) => [...m.teamA, ...m.teamB]))].sort()
+  return matches.map((m) => players.filter((p) => ![...m.teamA, ...m.teamB].includes(p)).join('|'))
+}
+
+When('I choose the rotation {string}', async ({ world }, name: string) => {
+  await world.page.getByRole('radio', { name, exact: true }).check()
+})
+
+Then('the rotation {string} is chosen', async ({ world }, name: string) => {
+  await expect(world.page.getByRole('radio', { name, exact: true })).toBeChecked()
+})
+
+Then('there is no choice of rotation', async ({ world }) => {
+  await expect(world.page.getByTestId('selected-count')).toBeVisible()
+  await expect(world.page.getByTestId('rotation')).toHaveCount(0)
+})
+
+Then('no two players sit out together twice in the schedule', async ({ world }) => {
+  await expect.poll(async () => new Set(await restingPairs(world.page)).size).toBe(9)
+})
+
+Then('the same pairs sit out together in the schedule', async ({ world }) => {
+  await expect.poll(async () => new Set(await restingPairs(world.page)).size).toBe(3)
+})
+
 Then('every match in the schedule lists exactly {int} players', async ({ world }, count: number) => {
   for (const m of await reviewedSchedule(world.page)) expect(new Set([...m.teamA, ...m.teamB]).size).toBe(count)
 })
