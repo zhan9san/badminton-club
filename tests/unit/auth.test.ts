@@ -11,7 +11,7 @@ import {
 } from '@/lib/server/auth'
 import type { Ctx } from '@/lib/server/context'
 import { get } from '@/lib/server/db'
-import { verifyHumanCheck } from '@/lib/server/humanCheck'
+import { logStuckCheck, verifyHumanCheck } from '@/lib/server/humanCheck'
 import { makeAccount, testCtx } from './helpers'
 
 const MINUTE = 60_000
@@ -39,12 +39,31 @@ describe('login codes', () => {
   })
 
   test('the human check is required when it is configured', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const ctx = testCtx({ turnstileSecretKey: 'secret' })
     await expect(login(ctx, 'nora@example.test')).rejects.toThrow('human.failed')
     const fetchOk = vi.fn(async () => Response.json({ success: true }))
     expect(await verifyHumanCheck(ctx.config, 'token', '1.2.3.4', fetchOk as unknown as typeof fetch)).toBe(true)
-    const fetchNo = vi.fn(async () => Response.json({ success: false }))
+    const fetchNo = vi.fn(async () => Response.json({ success: false, 'error-codes': ['timeout-or-duplicate'] }))
     expect(await verifyHumanCheck(ctx.config, 'token', '1.2.3.4', fetchNo as unknown as typeof fetch)).toBe(false)
+    expect(warn).toHaveBeenLastCalledWith('Human check refused: timeout-or-duplicate')
+    warn.mockRestore()
+  })
+
+  test('a stuck human check is logged with known values only, and not without limit', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const report = { reason: 'error', code: '300010', userAgent: 'Phone\nfake line', country: 'SG' }
+    expect(logStuckCheck(report, 1e12)).toBe(true)
+    expect(warn).toHaveBeenLastCalledWith(
+      'Human check stuck: reason=error code=300010 country=SG browser="Phone\\nfake line"',
+    )
+    expect(logStuckCheck({ ...report, code: 'x\ny', country: null }, 1e12)).toBe(true)
+    expect(warn.mock.lastCall![0]).toContain('code=- country=-')
+    expect(logStuckCheck({ ...report, reason: 'other' }, 1e12)).toBe(false)
+    for (let i = 0; i < 300; i++) logStuckCheck(report, 1e12)
+    expect(warn).toHaveBeenCalledTimes(200)
+    expect(logStuckCheck(report, 1e12 + 60 * MINUTE)).toBe(true)
+    warn.mockRestore()
   })
 
   test('the site stops sending codes when the daily email limit is reached', async () => {

@@ -467,6 +467,8 @@ export const en = {
   'auth.adminOnly': 'Only club admins can do this.',
   'auth.ownerOnly': 'Only the platform owner can do this.',
   'human.failed': 'Please complete the check and try again.',
+  'human.stuck': 'The robot check is taking too long. Try again, or switch between Wi-Fi and mobile data.',
+  'human.retry': 'Try again',
   'code.wait': 'Please wait {seconds} seconds before requesting another code.',
   'code.emailLimit': 'Too many codes were sent to this email today. Try again tomorrow or log in with your password.',
   'code.ipLimit': 'Too many code requests from this network today. Try again later.',

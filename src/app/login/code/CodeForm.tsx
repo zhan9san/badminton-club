@@ -46,7 +46,11 @@ export function CodeForm({ email, next, siteKey }: { email: string; next: string
       </ActionForm>
       <ActionForm action={resendLoginCodeAction} onDone={(state) => !state.error && setLeft(WAIT_SECONDS)}>
         <input type="hidden" name="email" value={email} />
-        {siteKey && left <= 0 && <HumanCheck siteKey={siteKey} />}
+        {siteKey && left <= 0 && (
+          <div className="mb-4">
+            <HumanCheck siteKey={siteKey} />
+          </div>
+        )}
         <SubmitButton kind="secondary" className="w-full" disabled={left > 0}>
           {left > 0 ? t('code.resendIn', { time }) : t('code.resend')}
         </SubmitButton>

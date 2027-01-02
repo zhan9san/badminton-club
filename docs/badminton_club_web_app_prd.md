@@ -143,6 +143,20 @@ address, using either a code sent by email or a password.
 3. A 6-digit code is emailed in the user's language.
 4. The user enters the code and is logged in.
 
+When the human check gets stuck, on the login page or above `Resend code`:
+
+- If the check fails, cannot load, or has not passed after 10 seconds, a
+  notice appears below its box: `The robot check is taking too long. Try
+  again, or switch between Wi-Fi and mobile data.` (`人机验证加载太慢。请重试，或切换
+  Wi-Fi／移动数据后再试。`), with the button `Try again` (`重试`).
+- The box stays, so a slow check can still pass. The notice goes away once the
+  check passes.
+- `Try again` starts a fresh check and keeps the email that was entered.
+- The notice does not appear while the check waits for the user to tick its
+  box.
+- The server logs each stuck or refused check with the reason, and for a stuck
+  one the country and browser, but never the email or network address.
+
 Code rules:
 
 - A code is valid for 10 minutes and can be used once.
@@ -2007,6 +2021,9 @@ catches pull requests that pass alone but break together.
 - [ ] A new code cannot be requested within 60 seconds, and no email receives
   more than 10 codes per day.
 - [ ] Code requests require the human check.
+- [ ] A human check that fails, cannot load or takes more than 10 seconds shows
+  a notice with `Try again` below its box; a fresh check then passes without
+  reloading the page, and the email stays entered.
 - [ ] A user can set a password and log in with it; a wrong password never
   reveals whether the email has an account.
 - [ ] Password login is blocked for 15 minutes after 5 wrong tries, while code

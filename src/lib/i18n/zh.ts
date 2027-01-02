@@ -468,6 +468,8 @@ export const zh: Record<keyof typeof en, string> = {
   'auth.adminOnly': '只有俱乐部管理员可以执行此操作。',
   'auth.ownerOnly': '只有平台所有者可以执行此操作。',
   'human.failed': '请完成人机验证后重试。',
+  'human.stuck': '人机验证加载太慢。请重试，或切换 Wi-Fi／移动数据后再试。',
+  'human.retry': '重试',
   'code.wait': '请等待 {seconds} 秒后再获取新的验证码。',
   'code.emailLimit': '今天发送到这个邮箱的验证码太多了。请明天再试，或使用密码登录。',
   'code.ipLimit': '今天来自该网络的验证码请求太多了，请稍后再试。',
