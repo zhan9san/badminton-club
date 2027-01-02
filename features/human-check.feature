@@ -34,3 +34,24 @@ Feature: Human check before a login code is sent
     When 61 seconds pass
     And I send a login code to "Nora"
     Then "Nora" has received 2 login codes by email
+
+  Scenario: A human check that cannot load offers another try
+    Given Cloudflare cannot be reached
+    When I open the login page
+    And I enter the email of "Nora"
+    Then I am offered to try the human check again
+    When Cloudflare can be reached again
+    And I try the human check again
+    Then the human check passes
+    And the offer to try again is gone
+    And the email of "Nora" is still entered
+
+  Scenario: A human check that takes too long offers another try
+    Given Cloudflare does not answer
+    When I open the login page
+    Then I am not yet offered to try the human check again
+    And I am offered to try the human check again
+    When Cloudflare can be reached again
+    And I try the human check again
+    Then the human check passes
+    And the offer to try again is gone

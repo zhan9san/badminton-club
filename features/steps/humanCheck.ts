@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { get } from '../../src/lib/server/db'
-import { expect, submit, Then, When } from './world'
+import { expect, Given, submit, Then, When } from './world'
 
 // Cloudflare's box puts its pass in this hidden field of the form.
 function pass(page: Page) {
@@ -54,4 +54,48 @@ Then(/^"([^"]+)" has received (\d+) login codes? by email$/, async ({ world }, a
   const sent = () =>
     get<{ n: number }>(world.ctx().db, 'SELECT COUNT(*) AS n FROM dev_emails WHERE to_email = ?', world.email(alias))!.n
   await expect.poll(sent).toBe(Number(count))
+})
+
+const CLOUDFLARE = 'https://challenges.cloudflare.com/**'
+
+function tryAgain(page: Page) {
+  return page.getByRole('button', { name: /^(Try again|重试)$/ })
+}
+
+Given('Cloudflare cannot be reached', async ({ world }) => {
+  await world.page.route(CLOUDFLARE, (route) => route.abort())
+})
+
+// The request stays open without an answer, as on a very slow network.
+Given('Cloudflare does not answer', async ({ world }) => {
+  await world.page.route(CLOUDFLARE, () => {})
+})
+
+When('Cloudflare can be reached again', async ({ world }) => {
+  await world.page.unroute(CLOUDFLARE)
+})
+
+When('I enter the email of {string}', async ({ world }, alias: string) => {
+  await world.page.getByLabel(/^(Email|邮箱)$/).fill(world.email(alias))
+})
+
+Then('the email of {string} is still entered', async ({ world }, alias: string) => {
+  await expect(world.page.getByLabel(/^(Email|邮箱)$/)).toHaveValue(world.email(alias))
+})
+
+Then('I am not yet offered to try the human check again', async ({ world }) => {
+  await world.page.waitForTimeout(3_000)
+  await expect(tryAgain(world.page)).toBeHidden()
+})
+
+Then('I am offered to try the human check again', async ({ world }) => {
+  await expect(tryAgain(world.page)).toBeVisible({ timeout: 15_000 })
+})
+
+When('I try the human check again', async ({ world }) => {
+  await tryAgain(world.page).click()
+})
+
+Then('the offer to try again is gone', async ({ world }) => {
+  await expect(tryAgain(world.page)).toBeHidden()
 })
